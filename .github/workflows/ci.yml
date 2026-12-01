@@ -1,0 +1,75 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.9.0
+      - run: pnpm install --frozen-lockfile
+      - run: forge fmt --check
+      - run: pnpm contracts:test
+      - run: pnpm abi:export
+      - run: git diff --exit-code -- packages/sdk/src/generated
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Browser navigation smoke
+        run: |
+          pnpm dev > /tmp/elysium-web.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          pnpm test:browser
+
+  fork:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.9.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm network:verify
+      - run: forge test --match-path contracts/test/ElysiumFork.t.sol --fork-url https://rpc.elysium.kinetiq.xyz --fork-block-number 14790533 -vv
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Local fork wallet flow
+        env:
+          E2E_LOCAL: '1'
+          VITE_MODE: local
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --fork-url https://rpc.elysium.kinetiq.xyz --silent > /tmp/elysium-anvil.log 2>&1 &
+          for attempt in {1..30}; do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          pnpm local:deploy
+          pnpm dev > /tmp/elysium-web.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/local.json > /dev/null; then break; fi
+            sleep 1
+          done
+          pnpm test:browser

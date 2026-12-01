@@ -3,7 +3,8 @@ export type Verification = 'verified-bytecode' | 'discovered' | 'unavailable';
 export interface Protocol {
   name: string;
   chainId: number;
-  addresses: Record<string, string>;
+  addresses: Partial<Record<string, string>>;
+  runtime?: Partial<Record<string, { bytes: number; keccak256: string }>>;
   abiSource: string | null;
   bytecode: Verification;
   upgradeability: string;

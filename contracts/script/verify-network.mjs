@@ -1,4 +1,4 @@
-import { createPublicClient, http, parseAbi, getAddress } from 'viem';
+import { createPublicClient, http, parseAbi, getAddress, keccak256 } from 'viem';
 import { readFile } from 'node:fs/promises';
 
 const manifest = JSON.parse(await readFile(new URL('../../deployments/mainnet.json', import.meta.url)));
@@ -21,7 +21,10 @@ for (const protocol of protocols.filter(p => p.bytecode === 'verified-bytecode')
   for (const [name, raw] of Object.entries(protocol.addresses)) {
     const address = getAddress(raw.toLowerCase());
     const code = await rpc.getCode({ address, blockNumber });
-    if (!code) throw Error(protocol.name + ' missing bytecode at ' + name);
+    if (!code || code === '0x') throw Error(protocol.name + ' missing bytecode at ' + name);
+    if (protocol.runtime?.[name] && keccak256(code) !== protocol.runtime[name].keccak256) {
+      throw Error(protocol.name + ' runtime bytecode changed at ' + name);
+    }
   }
 }
 const v2 = protocols.find(x => x.name === 'Uniswap V2').addresses;

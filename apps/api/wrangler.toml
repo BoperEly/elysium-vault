@@ -1,0 +1,12 @@
+name = "elysium-vault-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-15"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC_URL = "https://rpc.elysium.kinetiq.xyz"
+
+# Add a D1 binding named DB after creating a free-tier database and applying migrations.
+# Without DB and an approved INDEX_FACTORY/INDEX_START, the API provides chain and protocol reads.

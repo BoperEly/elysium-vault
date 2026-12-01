@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test';
+import mainnet from '../../deployments/mainnet.json' with { type: 'json' };
+
+test('landing, dashboard and strategy states navigate on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 842 });
+  await page.goto('/');
+  await expect(page.getByText('Your assets.')).toBeVisible();
+  await page.getByRole('link', { name: 'Open dashboard' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Net APY')).toBeVisible();
+  await page.getByRole('button', { name: 'Toggle navigation' }).click();
+  await page.getByRole('link', { name: 'Strategies', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible();
+  await expect(page.getByText('Yield strategies are disabled.', { exact: false })).toBeVisible();
+  expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('injected development wallet creates, wraps, partially withdraws and exits on Anvil', async ({ page, request }) => {
+  test.skip(process.env.E2E_LOCAL !== '1', 'Run with E2E_LOCAL=1 and a freshly deployed local fork');
+  const rpcUrl = 'http://127.0.0.1:8545';
+  const rpc = async (method: string, params: unknown[] = []) => {
+    const result = await (await request.post(rpcUrl, { data: { jsonrpc: '2.0', id: 1, method, params } })).json();
+    if (result.error) throw Error(method + ': ' + result.error.message);
+    return result.result;
+  };
+  const accounts: string[] = await rpc('eth_accounts');
+  const account = accounts[3];
+  if (!account) throw Error('Anvil test account unavailable');
+  await rpc('anvil_setBalance', [account, '0x56bc75e2d63100000']);
+  await page.addInitScript(({ address, url }) => {
+    const callbacks = new Map<string, Set<(value: unknown) => void>>();
+    let chainId = '0x1863d';
+    const provider = {
+      isMetaMask: true,
+      request: async ({ method, params }: {method: string; params?: unknown[]}) => {
+        if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
+        if (method === 'eth_chainId') return chainId;
+        if (method === 'wallet_switchEthereumChain') {
+          chainId = (params?.[0] as {chainId: string}).chainId;
+          callbacks.get('chainChanged')?.forEach(callback => callback(chainId));
+          return null;
+        }
+        if (method === 'wallet_requestPermissions') throw Object.assign(Error('Unsupported'), { code: 4200 });
+        if (method === 'eth_sendTransaction' && chainId !== '0x7a69') throw Error('Test provider only sends to the local fork');
+        const response = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({jsonrpc:'2.0',id:1,method,params:params ?? []})});
+        const data = await response.json();
+        if (data.error) throw Object.assign(Error(data.error.message), data.error);
+        return data.result;
+      },
+      on(event: string, callback: (value: unknown) => void) {
+        const bucket = callbacks.get(event) ?? new Set();
+        bucket.add(callback);
+        callbacks.set(event, bucket);
+      },
+      removeListener(event: string, callback: (value: unknown) => void) { callbacks.get(event)?.delete(callback); },
+    };
+    Object.assign(window, { ethereum: provider });
+  }, { address: account, url: rpcUrl });
+
+  await page.goto('/#create');
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
+  await page.getByRole('button', { name: 'Switch network' }).click();
+  await page.getByRole('combobox', { name: 'Vault asset' }).selectOption('1');
+  await page.getByRole('button', { name: 'Review vault creation' }).click();
+  await page.getByRole('button', { name: 'Simulate and sign' }).click();
+  await expect(page.getByText('Confirmed on the local Elysium fork.')).toBeVisible({timeout:30000});
+  await page.getByRole('link', { name: 'Manage existing vault' }).click({timeout:30000});
+  await page.getByRole('checkbox', { name: 'Use native HYPE' }).check();
+  await page.getByRole('textbox', { name: 'Amount' }).fill('1');
+  await page.getByRole('button', { name: 'Review transaction' }).click();
+  await page.getByRole('button', { name: 'Simulate and sign' }).click();
+  await expect(page.getByText('Available to withdraw 1 WHYPE')).toBeVisible({timeout:30000});
+  await page.getByRole('combobox', { name: 'Operation' }).selectOption('withdraw');
+  await page.getByRole('textbox', { name: 'Amount' }).fill('0.25');
+  await page.getByRole('button', { name: 'Review transaction' }).click();
+  await page.getByRole('button', { name: 'Simulate and sign' }).click();
+  await expect(page.getByText('Available to withdraw 0.75 WHYPE')).toBeVisible({timeout:30000});
+  await page.getByRole('combobox', { name: 'Operation' }).selectOption('all');
+  await page.getByRole('button', { name: 'Review transaction' }).click();
+  await page.getByRole('button', { name: 'Simulate and sign' }).click();
+  await expect(page.getByText('Available to withdraw 0 WHYPE')).toBeVisible({timeout:30000});
+  await page.getByRole('link', {name:'Transaction history'}).click();
+  await expect(page.getByRole('row')).toHaveCount(4, {timeout:30000});
+
+  const wrapped = mainnet.assets.find(asset => asset.symbol === 'WHYPE')!.address;
+  const wrapHash = await rpc('eth_sendTransaction', [{ from: account, to: wrapped, data: '0xd0e30db0', value: '0x6f05b59d3b20000', gas: '0x30d40' }]);
+  await expect.poll(async () => (await rpc('eth_getTransactionReceipt', [wrapHash]))?.status).toBe('0x1');
+  await page.goto('/#vaults');
+  await page.getByRole('combobox', { name: 'Vault asset' }).selectOption('1');
+  await page.getByRole('link', { name: 'Deposit or withdraw' }).click();
+  await page.getByRole('combobox', { name: 'Operation' }).selectOption('deposit');
+  await page.getByRole('checkbox', { name: 'Use native HYPE' }).uncheck();
+  await page.getByRole('textbox', { name: 'Amount' }).fill('0.5');
+  await page.getByRole('button', { name: 'Review transaction' }).click();
+  await expect(page.getByText('Your wallet may also request an exact-token allowance.', {exact:false})).toBeVisible();
+  await page.getByRole('button', { name: 'Simulate and sign' }).click();
+  await expect(page.getByText('Available to withdraw 0.5 WHYPE')).toBeVisible({timeout:30000});
+});

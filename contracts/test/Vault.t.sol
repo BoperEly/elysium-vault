@@ -82,6 +82,8 @@ contract TestAdapter is IStrategyAdapter {
         (bool ok, bytes memory result) =
             msg.sender.call(abi.encodeCall(PersonalVault.allocate, (1, 1, block.timestamp)));
         require(!ok && bytes4(result) == ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+        (bool viewOk,) = msg.sender.staticcall(abi.encodeCall(PersonalVault.position, ()));
+        require(!viewOk);
         attemptedReentrancy = true;
         IERC20(asset).transferFrom(msg.sender, address(this), amount);
         positionUnits[msg.sender] = badEntry ? 0 : amount;

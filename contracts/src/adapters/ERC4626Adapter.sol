@@ -27,7 +27,7 @@ contract ERC4626Adapter is IStrategyAdapter, ReentrancyGuard {
         asset = asset_;
     }
 
-    function value(address vault) external view returns (uint256) {
+    function value(address vault) external view nonReentrantView returns (uint256) {
         uint256 shares = positionUnits[vault];
         if (shares == 0) return 0;
         if (shares > market.maxRedeem(address(this))) revert InvalidPosition();

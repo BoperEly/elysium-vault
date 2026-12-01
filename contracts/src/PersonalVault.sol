@@ -80,7 +80,11 @@ contract PersonalVault is ReentrancyGuard {
         return asset.balanceOf(address(this));
     }
 
-    function availableIdleAssets() public view returns (uint256) {
+    function availableIdleAssets() external view nonReentrantView returns (uint256) {
+        return _availableIdleAssets();
+    }
+
+    function _availableIdleAssets() private view returns (uint256) {
         uint256 reserved = feeClaimable + Math.mulDiv(pendingRewards, feeBps, 10_000, Math.Rounding.Ceil);
         return idleAssets() - reserved;
     }
@@ -98,7 +102,12 @@ contract PersonalVault is ReentrancyGuard {
         return grossRealizedPnl - feeAccrued.toInt256();
     }
 
-    function position() external view returns (bool available, uint256 markedAssets, int256 unrealizedPnl) {
+    function position()
+        external
+        view
+        nonReentrantView
+        returns (bool available, uint256 markedAssets, int256 unrealizedPnl)
+    {
         IStrategyAdapter adapter = IStrategyAdapter(activeAdapter);
         if (address(adapter) == address(0)) return (true, 0, 0);
         if (!strategies.enabled(address(adapter), address(asset))) return (false, 0, 0);
@@ -124,7 +133,7 @@ contract PersonalVault is ReentrancyGuard {
     function deposit(uint256 amount) external onlyOwner nonReentrant {
         uint256 beforeBalance = idleAssets();
         _checkDeposit(beforeBalance, amount);
-        asset.safeTransferFrom(owner, address(this), amount);
+        asset.safeTransferFrom(msg.sender, address(this), amount);
         _recordDeposit(beforeBalance, amount);
     }
 
@@ -142,7 +151,7 @@ contract PersonalVault is ReentrancyGuard {
 
     function withdrawAll(bool unwrap) external onlyOwner nonReentrant {
         if (activeAdapter != address(0)) revert StrategyUnavailable();
-        _withdraw(availableIdleAssets(), unwrap);
+        _withdraw(_availableIdleAssets(), unwrap);
     }
 
     function allocate(uint256 amount, uint256 minimumUnits, uint256 deadline) external nonReentrant {
@@ -153,7 +162,7 @@ contract PersonalVault is ReentrancyGuard {
         if (minimumUnits == 0) revert InvalidAmount();
 
         uint256 beforeBalance = idleAssets();
-        RiskManager.validateAllocation(availableIdleAssets(), amount);
+        RiskManager.validateAllocation(_availableIdleAssets(), amount);
         RiskManager.validateDeadline(deadline);
         IStrategyAdapter strategy = IStrategyAdapter(adapter);
         if (strategy.positionUnits(address(this)) != 0) revert InvalidSettlement();
@@ -199,8 +208,8 @@ contract PersonalVault is ReentrancyGuard {
     function _exit(uint256 minimumAssets, uint256 deadline) private {
         address adapter = activeAdapter;
         if (adapter == address(0)) revert StrategyUnavailable();
-        (, bytes32 reviewedCodeHash,) = strategies.approvals(adapter);
-        if (adapter.codehash != reviewedCodeHash) revert StrategyUnavailable();
+        (address reviewedAsset, bytes32 reviewedCodeHash,) = strategies.approvals(adapter);
+        if (reviewedAsset != address(asset) || adapter.codehash != reviewedCodeHash) revert StrategyUnavailable();
         RiskManager.validateDeadline(deadline);
         uint256 beforeBalance = idleAssets();
         IStrategyAdapter(adapter).exit(minimumAssets, deadline);
@@ -241,7 +250,7 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function _withdraw(uint256 amount, bool unwrap) private {
-        if (amount == 0 || amount > availableIdleAssets()) revert InvalidAmount();
+        if (amount == 0 || amount > _availableIdleAssets()) revert InvalidAmount();
         withdrawn += amount;
         if (unwrap) {
             if (address(asset) != assets.wrappedNative()) revert InvalidAmount();

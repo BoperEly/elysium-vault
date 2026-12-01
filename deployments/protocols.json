@@ -23,7 +23,17 @@
     },
     "deployment": "Contract code observed",
     "activation": "disabled",
-    "name": "Uniswap V2"
+    "name": "Uniswap V2",
+    "runtime": {
+      "factory": {
+        "bytes": 13859,
+        "keccak256": "0xbab145d02e7005f0d84c6c1639d39b799b0ea16df99ebbdaf5a14d9da820b4e0"
+      },
+      "router": {
+        "bytes": 21902,
+        "keccak256": "0x90925ee364ecd060ac3cc5c02847caec51922a8e6c347a8cfb1ca5678b69258c"
+      }
+    }
   },
   {
     "chainId": 99901,
@@ -50,7 +60,21 @@
     },
     "deployment": "Contract code observed",
     "activation": "disabled",
-    "name": "Uniswap V3"
+    "name": "Uniswap V3",
+    "runtime": {
+      "factory": {
+        "bytes": 24535,
+        "keccak256": "0x2f33ad1417fc9b462cfafd53a77cbbbde6527044e926b854db1847e67edd0832"
+      },
+      "positionManager": {
+        "bytes": 24384,
+        "keccak256": "0xce189e6b6a08a1b407258c6103399f53ebcaad24e4975d4206e7cac8300e1f0c"
+      },
+      "router": {
+        "bytes": 24497,
+        "keccak256": "0x11a8f287a13d975e5db6a57eefaf00d8af7aa8a40e5580ecd1a009f51b253b40"
+      }
+    }
   },
   {
     "chainId": 99901,
@@ -72,7 +96,13 @@
     },
     "deployment": "Contract code observed",
     "activation": "disabled",
-    "name": "Uniswap V4"
+    "name": "Uniswap V4",
+    "runtime": {
+      "poolManager": {
+        "bytes": 24009,
+        "keccak256": "0xbb5fb2091cfd38e71f56d14a2b6b5e71a22ac2b8e5881faa422ccf92b40df7a1"
+      }
+    }
   },
   {
     "chainId": 99901,
@@ -94,7 +124,13 @@
     },
     "deployment": "Contract code observed",
     "activation": "disabled",
-    "name": "Aero"
+    "name": "Aero",
+    "runtime": {
+      "clFactory": {
+        "bytes": 9547,
+        "keccak256": "0x7de82d9f6768b404a4f63916578f5c4f37a80ffc135f62633128012f760df2a0"
+      }
+    }
   },
   {
     "chainId": 99901,
@@ -115,20 +151,36 @@
   },
   {
     "chainId": 99901,
-    "addresses": {},
-    "abiSource": null,
-    "bytecode": "discovered",
+    "addresses": {
+      "factory": "0x29cd8852FF040CfE74fb20277A121eD1293AFb41",
+      "positionManager": "0x6F17dB548544a19162E82b20c67aBee99960a89a"
+    },
+    "abiSource": "https://github.com/RamsesExchange/ramses-v3-contracts",
+    "bytecode": "verified-bytecode",
     "upgradeability": "Unreviewed",
     "administrativePermissions": "Unreviewed",
     "assets": [],
-    "liquidity": "Indexed, pair-level data unverified",
-    "withdrawal": "Unavailable",
+    "liquidity": "Indexed activity. Executable depth unverified.",
+    "withdrawal": "Position-manager wiring and withdrawal mechanics require further verification.",
     "oracle": "Unverified",
     "securityReview": "No Elysium Vault integration review",
-    "verifiedAt": null,
-    "deployment": "Indexed on Elysium",
+    "verifiedAt": {
+      "block": 14790533,
+      "timestamp": "2026-12-01T19:36:53.000Z"
+    },
+    "deployment": "Published factory and position manager bytecode observed",
     "activation": "disabled",
-    "name": "RamsesX"
+    "name": "RamsesX",
+    "runtime": {
+      "factory": {
+        "bytes": 3423,
+        "keccak256": "0x4d2c71a9866c8749b60e35d7af93fbd5ba73a180013b748070e13103c7001d30"
+      },
+      "positionManager": {
+        "bytes": 18278,
+        "keccak256": "0x651103711c30b2faa987e42a83b708c14a897a43e904be0a4402f73ab506d685"
+      }
+    }
   },
   {
     "chainId": 99901,

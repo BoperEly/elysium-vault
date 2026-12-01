@@ -1,0 +1,93 @@
+export type Profile = 'conservative' | 'balanced' | 'advanced';
+
+export interface Evaluation {
+  chainId: number;
+  vault: string;
+  strategy: string;
+  observationBlock: bigint;
+  now: number;
+  observedAt: number;
+  lastExecutedAt: number | null;
+  enabled: boolean;
+  risk: 'low' | 'medium' | 'high';
+  exitAvailable: boolean;
+  liquidAssets: bigint;
+  eligibleCapital: bigint;
+  existingAllocation: bigint;
+  requestedAllocation: bigint;
+  observedStrategyProfit: bigint;
+  expectedGrossBenefit: bigint;
+  gasCost: bigint;
+  expectedSlippageCost: bigint;
+  expectedImpermanentLoss: bigint;
+  exposureBps: number;
+  slippageBps: number;
+}
+
+const policies = {
+  conservative: { maxBps: 500n, maxSlippageBps: 30, cooldown: 21_600, maxExposureBps: 2_500 },
+  balanced: { maxBps: 2_000n, maxSlippageBps: 60, cooldown: 14_400, maxExposureBps: 5_000 },
+  advanced: { maxBps: 2_000n, maxSlippageBps: 75, cooldown: 7_200, maxExposureBps: 7_500 },
+} as const;
+
+export function evaluate(input: Evaluation, profile: Profile, minimumBenefit: bigint, advancedEnabled = false) {
+  const policy = policies[profile];
+  const reason: string[] = [];
+  const id = [input.chainId, input.vault.toLowerCase(), input.strategy.toLowerCase(), input.observationBlock, input.requestedAllocation].join('/');
+  const netBenefit = input.expectedGrossBenefit - input.gasCost - input.expectedSlippageCost - input.expectedImpermanentLoss;
+
+  if (profile === 'advanced' && !advancedEnabled) reason.push('Advanced profile disabled');
+  if (minimumBenefit <= 0n || input.observationBlock <= 0n || input.eligibleCapital <= 0n ||
+    input.existingAllocation < 0n || input.requestedAllocation <= 0n || input.gasCost < 0n ||
+    input.expectedSlippageCost < 0n || input.expectedImpermanentLoss < 0n) reason.push('Invalid observation or bound');
+  if (!input.enabled || !input.exitAvailable) reason.push('Strategy or exit unavailable');
+  if (!Number.isSafeInteger(input.now) || !Number.isSafeInteger(input.observedAt) ||
+    input.observedAt > input.now || input.now - input.observedAt > 120) reason.push('Oracle observation unavailable or stale');
+  if (input.lastExecutedAt !== null && input.now - input.lastExecutedAt < policy.cooldown) reason.push('Cooldown active');
+  if (input.requestedAllocation > input.liquidAssets) reason.push('Insufficient liquidity');
+  if (input.existingAllocation + input.requestedAllocation > input.eligibleCapital * policy.maxBps / 10_000n) reason.push('Allocation limit');
+  if (!Number.isInteger(input.exposureBps) || input.exposureBps < 0 || input.exposureBps > policy.maxExposureBps) reason.push('Exposure limit');
+  if (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > policy.maxSlippageBps) reason.push('Slippage limit');
+  if (input.risk === 'high' || (profile === 'conservative' && input.risk !== 'low')) reason.push('Protocol risk exceeds profile');
+  if (input.observedStrategyProfit <= 0n || netBenefit < minimumBenefit) reason.push('Insufficient observed or expected net benefit');
+
+  return { id, mode: 'dry-run' as const, eligible: reason.length === 0, netBenefit, reason };
+}
+
+export function disabledStrategies(activeCount: number) {
+  return { mode: 'dry-run', eligible: false, activeCount, reason: 'No approved production strategy', broadcast: false } as const;
+}
+
+export type DryRunTransport = {
+  call: () => Promise<unknown>;
+  estimateGas: () => Promise<bigint>;
+};
+
+export class DryRunExecutor {
+  private readonly completed = new Map<string, bigint>();
+  private readonly inFlight = new Map<string, Promise<bigint>>();
+
+  simulate(decision: ReturnType<typeof evaluate>, transport: DryRunTransport) {
+    if (!decision.eligible) return Promise.reject(new Error(decision.reason.join(', ')));
+    const cached = this.completed.get(decision.id);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const existing = this.inFlight.get(decision.id);
+    if (existing) return existing;
+    const promise = Promise.resolve().then(() => this.run(decision.id, transport));
+    this.inFlight.set(decision.id, promise);
+    return promise;
+  }
+
+  private async run(id: string, transport: DryRunTransport) {
+    try {
+      await transport.call();
+      const gas = await transport.estimateGas();
+      if (gas <= 0n) throw Error('Invalid gas quote');
+      if (this.completed.size >= 256) this.completed.clear();
+      this.completed.set(id, gas);
+      return gas;
+    } finally {
+      this.inFlight.delete(id);
+    }
+  }
+}

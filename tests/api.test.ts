@@ -1,0 +1,42 @@
+import { expect, it, vi } from 'vitest';
+import { handle, updateIndex } from '../apps/api/src/index';
+
+const request = (path: string, method = 'GET') => new Request('https://worker.invalid' + path, { method });
+it('provides health and verified protocol statuses in read-only mode', async () => {
+  expect(await (await handle(request('/health'), {})).json()).toEqual({ status: 'ok', indexConfigured: false, mode: 'read-only' });
+  const { protocols } = await (await handle(request('/protocols'), {})).json();
+  expect(protocols.length).toBeGreaterThan(4);
+  expect(protocols.every((protocol: { activation: string }) => protocol.activation === 'disabled')).toBe(true);
+  expect((await handle(request('/protocols', 'POST'), {})).status).toBe(405);
+});
+
+it('validates API inputs and reports unavailable indexing and RPC', async () => {
+  expect((await handle(request('/vaults/bad-address'), {})).status).toBe(400);
+  expect((await handle(request('/vaults/0x0000000000000000000000000000000000000001'), {})).status).toBe(503);
+  expect((await handle(request('/network'), { RPC_URL: 'http://127.0.0.1:1' })).status).toBe(503);
+});
+
+it('restarts an index from its origin on a finalized checkpoint mismatch', async () => {
+  const recorded: unknown[][] = [];
+  const db = {
+    prepare(query: string) {
+      return {
+        bind(...args: unknown[]) { recorded.push([query, ...args]); return this; },
+        first: async <T>() => ({ block: 12, hash: 'old' }) as T,
+        all: async <T>() => ({ results: [] as T[] }),
+        run: async () => undefined,
+      };
+    },
+    batch: vi.fn(async () => []),
+  };
+  const getBlock = vi.fn(async ({ blockNumber }: { blockNumber?: bigint }) => ({
+    number: blockNumber ?? 20n, hash: 'canonical',
+  }));
+  const rpc = { getCode: async () => '0x1234', getBlock, getLogs: async () => [] } as unknown as Parameters<typeof updateIndex>[1];
+  const result = await updateIndex({ DB: db, INDEX_FACTORY: '0x0000000000000000000000000000000000000001', INDEX_START: '10' }, rpc, 20n);
+  expect(result).toBe('indexed-through-20');
+  const deletion = recorded.find(([sql]) => String(sql).startsWith('DELETE'));
+  expect(deletion?.[3]).toBe(10);
+  expect(deletion?.at(-1)).toBe('old');
+  expect(db.batch).toHaveBeenCalledTimes(1);
+});

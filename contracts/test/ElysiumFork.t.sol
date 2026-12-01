@@ -144,6 +144,25 @@ contract ElysiumForkTest {
         require(V3Manager(MANAGER_V3).factory() == UNIV3 && V3Manager(MANAGER_V3).WETH9() == WHYPE);
     }
 
+    function testForkCanonicalUsdcDepositAndPartialWithdrawal() external {
+        require(block.chainid == 31337 || block.chainid == 99901, "wrong fork");
+        vm.deal(address(this), 1 ether);
+        ForkWrapped(WHYPE).deposit{value: 0.02 ether}();
+        require(ForkERC20(WHYPE).approve(ROUTER_V3, 0.02 ether));
+        uint256 amount = ForkV3Router(ROUTER_V3)
+            .exactInputSingle(ForkV3Router.ExactInputSingleParams(WHYPE, USDC, 500, address(this), 0.02 ether, 2, 0));
+        AssetRegistry assets = new AssetRegistry(address(this), WHYPE, USDC, 10 ether, 1_000e6);
+        StrategyRegistry strategies = new StrategyRegistry(address(this), address(0));
+        VaultFactory factory = new VaultFactory(assets, strategies, true);
+        PersonalVault vault = PersonalVault(payable(factory.createVault(USDC)));
+        require(ForkERC20(USDC).approve(address(vault), amount));
+        vault.deposit(amount);
+        vault.withdraw(amount / 2, false);
+        require(vault.idleAssets() == amount - amount / 2);
+        vault.withdrawAll(false);
+        require(vault.idleAssets() == 0 && vault.withdrawn() == amount && vault.deposited() == amount);
+    }
+
     // Protocol-primitive test only. Its deliberately tiny swap and minima are not allocator policy.
     function testForkV3MintOwnAndClosePosition() external {
         require(block.chainid == 31337 || block.chainid == 99901, "wrong fork");
