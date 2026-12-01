@@ -5,10 +5,10 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {IStrategyAdapter} from "../interfaces/IStrategyAdapter.sol";
+import {IStrategyAdapter, IPartialStrategyAdapter} from "../interfaces/IStrategyAdapter.sol";
 
 /// @notice Unregistered reference adapter. Admission requires an independently reviewed immutable market.
-contract ERC4626Adapter is IStrategyAdapter, ReentrancyGuard {
+contract ERC4626Adapter is IStrategyAdapter, IPartialStrategyAdapter, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     error InvalidMarket();
@@ -57,11 +57,19 @@ contract ERC4626Adapter is IStrategyAdapter, ReentrancyGuard {
     }
 
     function exit(uint256 minimumAssets, uint256 deadline) external nonReentrant {
-        uint256 shares = positionUnits[msg.sender];
+        _redeem(positionUnits[msg.sender], minimumAssets, deadline);
+    }
+
+    function exitPartial(uint256 units, uint256 minimumAssets, uint256 deadline) external nonReentrant {
+        if (units >= positionUnits[msg.sender] || minimumAssets == 0) revert InvalidPosition();
+        _redeem(units, minimumAssets, deadline);
+    }
+
+    function _redeem(uint256 shares, uint256 minimumAssets, uint256 deadline) private {
         if (block.timestamp > deadline || shares == 0 || shares > market.maxRedeem(address(this))) {
             revert InvalidPosition();
         }
-        positionUnits[msg.sender] = 0;
+        positionUnits[msg.sender] -= shares;
         IERC20 token = IERC20(asset);
         uint256 idle = token.balanceOf(address(this));
         uint256 existingShares = market.balanceOf(address(this));
@@ -70,7 +78,13 @@ contract ERC4626Adapter is IStrategyAdapter, ReentrancyGuard {
             proceeds < minimumAssets || token.balanceOf(address(this)) != idle + proceeds
                 || market.balanceOf(address(this)) != existingShares - shares
         ) revert InvalidPosition();
-        if (proceeds != 0) token.safeTransfer(msg.sender, proceeds);
+        if (proceeds != 0) {
+            uint256 recipientBefore = token.balanceOf(msg.sender);
+            token.safeTransfer(msg.sender, proceeds);
+            if (token.balanceOf(address(this)) != idle || token.balanceOf(msg.sender) != recipientBefore + proceeds) {
+                revert InvalidPosition();
+            }
+        }
     }
 
     function claim(uint256, uint256) external pure {

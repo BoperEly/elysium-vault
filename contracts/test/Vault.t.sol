@@ -20,6 +20,7 @@ interface Vm {
 
 contract TestAsset is ERC20 {
     bool public taxed;
+    bool public extraDebit;
     constructor(string memory symbol_) ERC20(symbol_, symbol_) {}
 
     function mint(address recipient, uint256 amount) external {
@@ -30,11 +31,16 @@ contract TestAsset is ERC20 {
         taxed = v;
     }
 
+    function setExtraDebit(bool enabled) external {
+        extraDebit = enabled;
+    }
+
     function _update(address from, address to, uint256 amount) internal override {
         if (taxed && from != address(0) && to != address(0) && amount > 0) {
             super._update(from, address(0), 1);
             amount--;
         }
+        if (extraDebit && from != address(0) && to != address(0) && amount > 0) super._update(from, address(0), 1);
         super._update(from, to, amount);
     }
 }
@@ -94,6 +100,14 @@ contract TestAdapter is IStrategyAdapter {
         uint256 payout = positionUnits[msg.sender] * settlementBps / 10_000;
         require(payout >= minimumAssets);
         positionUnits[msg.sender] = 0;
+        IERC20(asset).transfer(msg.sender, payout);
+    }
+
+    function exitPartial(uint256 units, uint256 minimumAssets, uint256) external {
+        require(!unavailable, "illiquid");
+        uint256 payout = units * settlementBps / 10_000;
+        require(payout >= minimumAssets);
+        positionUnits[msg.sender] -= units;
         IERC20(asset).transfer(msg.sender, payout);
     }
 
@@ -246,6 +260,50 @@ contract VaultTest {
         vm.prank(OWNER);
         vault.deposit(10 ether);
         require(vault.idleAssets() == 0 && vault.deposited() == 0);
+    }
+
+    function testOneExactDebitOnDepositWithdrawalAndFeeClaim() external {
+        token.setExtraDebit(true);
+        vm.expectRevert(PersonalVault.InvalidSettlement.selector);
+        vm.prank(OWNER);
+        vault.deposit(10 ether);
+        require(vault.deposited() == 0);
+        token.setExtraDebit(false);
+        _deposit(100 ether);
+        _enable();
+        _roundTrip(20 ether, 15_000);
+        token.setExtraDebit(true);
+        uint256 idle = vault.idleAssets();
+        vm.expectRevert(PersonalVault.InvalidSettlement.selector);
+        vm.prank(OWNER);
+        vault.withdraw(10 ether, false);
+        vm.expectRevert(PersonalVault.InvalidSettlement.selector);
+        vm.prank(TREASURY);
+        vault.claimFees();
+        require(vault.withdrawn() == 0 && vault.idleAssets() == idle && vault.feeClaimable() == 1 ether);
+    }
+
+    function testPartialExitKeepsProportionalBasisAndReservesFeesThroughLoss() external {
+        _deposit(100 ether);
+        _enable();
+        vm.prank(BOT);
+        vault.allocate(20 ether, 20 ether, block.timestamp);
+        adapter.setExit(12_000, false);
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(BOT);
+        vault.exitPartial(5 ether, 6 ether, block.timestamp);
+        assets.setPaused(true);
+        registry.disable(address(adapter));
+        vm.prank(OWNER);
+        vault.exitPartial(5 ether, 6 ether, block.timestamp);
+        require(vault.positionCost() == 15 ether && vault.positionUnits() == 15 ether);
+        require(vault.realizedPnl() == 1 ether && vault.feeClaimable() == 0);
+        require(vault.availableIdleAssets() == 85.9 ether);
+        adapter.setExit(8_000, false);
+        vm.prank(OWNER);
+        vault.emergencyExit(12 ether, block.timestamp);
+        require(vault.realizedPnl() == -2 ether && vault.feeAccrued() == 0);
+        require(vault.availableIdleAssets() == 98 ether);
     }
 
     function testNativeRoundTrip() external {

@@ -10,3 +10,7 @@ interface IStrategyAdapter {
     function exit(uint256 minimumAssets, uint256 deadline) external;
     function claim(uint256 minimumAssets, uint256 deadline) external;
 }
+
+interface IPartialStrategyAdapter {
+    function exitPartial(uint256 units, uint256 minimumAssets, uint256 deadline) external;
+}

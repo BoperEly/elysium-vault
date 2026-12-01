@@ -7,6 +7,7 @@ import {VaultFactory} from "../src/VaultFactory.sol";
 import {PersonalVault} from "../src/PersonalVault.sol";
 
 interface ForkVm {
+    function prank(address caller) external;
     function deal(address, uint256) external;
 }
 
@@ -101,6 +102,7 @@ interface ForkV3Positions is V3Manager {
     function decreaseLiquidity(DecreaseLiquidityParams calldata) external payable returns (uint256, uint256);
     function collect(CollectParams calldata) external payable returns (uint256, uint256);
     function ownerOf(uint256 tokenId) external view returns (address);
+    function transferFrom(address from, address to, uint256 tokenId) external;
     function burn(uint256 tokenId) external payable;
 }
 
@@ -199,6 +201,10 @@ contract ElysiumForkTest {
             )
         );
         require(manager.ownerOf(tokenId) == address(this) && liquidity > 0 && supplied0 > 0 && supplied1 > 0);
+        vm.prank(address(0xB0B));
+        (bool unauthorized,) = address(manager)
+            .call(abi.encodeCall(ForkV3Positions.transferFrom, (address(this), address(0xB0B), tokenId)));
+        require(!unauthorized && manager.ownerOf(tokenId) == address(this));
         manager.decreaseLiquidity(ForkV3Positions.DecreaseLiquidityParams(tokenId, liquidity, 1, 1, block.timestamp));
         (uint256 amount0, uint256 amount1) =
             manager.collect(ForkV3Positions.CollectParams(tokenId, address(this), type(uint128).max, type(uint128).max));

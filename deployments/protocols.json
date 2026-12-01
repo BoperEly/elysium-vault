@@ -201,20 +201,61 @@
   },
   {
     "chainId": 99901,
-    "addresses": {},
-    "abiSource": null,
-    "bytecode": "unavailable",
-    "upgradeability": "Unreviewed",
-    "administrativePermissions": "Unreviewed",
-    "assets": [],
-    "liquidity": "Unavailable",
-    "withdrawal": "Unavailable",
-    "oracle": "Unverified",
-    "securityReview": "No Elysium Vault integration review",
-    "verifiedAt": null,
-    "deployment": "No suitable Elysium deployment verified",
+    "addresses": {
+      "lendingCore": "0x8410eD2fCec62F4B314B15697F9c5e5524763A10",
+      "adaptiveCurveIrm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+      "coreVault": "0x5F2457E5d6FB28509e29b9b5330fD186b8D458D5",
+      "frontierVault": "0x62De41A1521cFC6EEb4ff1E2199c1c8f8A80Ffc5",
+      "whypeOracle": "0xcF5cc18A09023D15756b538Fd355d3f5f8393c1a",
+      "khypeOracle": "0x6f5d635bDa7Bf87dF92c9bAAb04BE15210A7f542"
+    },
+    "abiSource": "https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/deployments/99901.json",
+    "bytecode": "verified-bytecode",
+    "upgradeability": "Core, IRM, and vault EIP-1967 slots empty at the snapshot",
+    "administrativePermissions": "Core owner and both vaults’ owner and curator share a code-empty address. Vault guardians were unset.",
+    "assets": [
+      "USDC",
+      "WHYPE",
+      "kHYPE",
+      "KNTQ"
+    ],
+    "liquidity": "Read the dated market snapshot for supply, borrowing and cash bounds.",
+    "withdrawal": "Morpho-compatible isolated supply withdrawal is liquidity limited. Vault admission and executable withdrawal remain unverified.",
+    "oracle": "Custom 30-minute Aero TWAP with no qualified independent reference.",
+    "securityReview": "Kinlend disclosed its custom components were unaudited. The deployment needs source reproduction and independent review.",
+    "verifiedAt": {
+      "block": 14825990,
+      "timestamp": "2026-12-01T20:36:44.000Z"
+    },
+    "deployment": "Contract code and isolated market parameters verified; allocation disabled",
     "activation": "disabled",
-    "name": "Lending"
+    "name": "Kinlend",
+    "runtime": {
+      "lendingCore": {
+        "bytes": 15582,
+        "keccak256": "0x7c8b03a91fc248f7cace1ebd457b817b9d65873f484ba509bb7f670018c42eb4"
+      },
+      "adaptiveCurveIrm": {
+        "bytes": 2282,
+        "keccak256": "0xa12be1c66acf714129ae8671b2f2d58bcee5e3b089d06f8ef2a6014b14576266"
+      },
+      "coreVault": {
+        "bytes": 19689,
+        "keccak256": "0x8599683b8fb44a2b22015d495afe760f3ba0ea7bcbef2fc9b29d7c9d4006e19e"
+      },
+      "frontierVault": {
+        "bytes": 19689,
+        "keccak256": "0x154275b4f53075f6908fe8d88d23e8fb38ef49bd0ba0d0efe0a357dbfa37a561"
+      },
+      "whypeOracle": {
+        "bytes": 4612,
+        "keccak256": "0xbbd4e8217569a108c36783ad81d669182dcab7a6c52ae4109035fe9651048fda"
+      },
+      "khypeOracle": {
+        "bytes": 4612,
+        "keccak256": "0x4686cb96f4c85fb85490222ca798471b1b4762eb8a87efa7a54b7ed4cc1653c9"
+      }
+    }
   },
   {
     "chainId": 99901,

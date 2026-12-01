@@ -10,7 +10,7 @@ export async function readVault(rpc: PublicClient, factory: Address, owner: Addr
     args: [owner, asset.address], blockNumber });
   if (address === zeroAddress) return null;
   const args = { address, abi: personalVaultAbi, blockNumber };
-  const [vaultOwner, vaultAsset, deposited, withdrawn, idle, available, realized, position, executor, feeAccrued] =
+  const [vaultOwner, vaultAsset, deposited, withdrawn, idle, available, realized, position, executor, feeAccrued, activeAdapter] =
     await Promise.all([
       rpc.readContract({ ...args, functionName: 'owner' }),
       rpc.readContract({ ...args, functionName: 'asset' }),
@@ -22,9 +22,10 @@ export async function readVault(rpc: PublicClient, factory: Address, owner: Addr
       rpc.readContract({ ...args, functionName: 'position' }),
       rpc.readContract({ ...args, functionName: 'executor' }),
       rpc.readContract({ ...args, functionName: 'feeAccrued' }),
+      rpc.readContract({ ...args, functionName: 'activeAdapter' }),
     ]);
   if (!isAddressEqual(vaultOwner, owner) || !isAddressEqual(vaultAsset, asset.address)) throw new Error('Vault identity mismatch.');
-  return { address, deposited, withdrawn, idle, available, realized, position, executor, feeAccrued, blockNumber };
+  return { address, deposited, withdrawn, idle, available, realized, position, executor, feeAccrued, activeAdapter, blockNumber };
 }
 
 export function parseAmount(input: string, decimals: number) {

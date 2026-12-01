@@ -1,5 +1,11 @@
 export type Profile = 'conservative' | 'balanced' | 'advanced';
 
+interface PriceObservation {
+  source: string;
+  observedAt: number;
+  quotePerAssetWad: bigint;
+}
+
 export interface Evaluation {
   chainId: number;
   vault: string;
@@ -22,6 +28,8 @@ export interface Evaluation {
   expectedImpermanentLoss: bigint;
   exposureBps: number;
   slippageBps: number;
+  marketPrice?: PriceObservation;
+  referencePrice?: PriceObservation;
 }
 
 const policies = {
@@ -43,6 +51,16 @@ export function evaluate(input: Evaluation, profile: Profile, minimumBenefit: bi
   if (!input.enabled || !input.exitAvailable) reason.push('Strategy or exit unavailable');
   if (!Number.isSafeInteger(input.now) || !Number.isSafeInteger(input.observedAt) ||
     input.observedAt > input.now || input.now - input.observedAt > 120) reason.push('Oracle observation unavailable or stale');
+  const market = input.marketPrice;
+  const reference = input.referencePrice;
+  if (!market || !reference || !market.source || !reference.source || market.source === reference.source ||
+    [market,reference].some(price => !Number.isSafeInteger(price.observedAt) || price.observedAt > input.now ||
+      input.now-price.observedAt > 120 || price.quotePerAssetWad <= 0n)) {
+    reason.push('Fresh independent price required');
+  } else {
+    const delta = market.quotePerAssetWad - reference.quotePerAssetWad;
+    if ((delta < 0n ? -delta : delta)*10000n > reference.quotePerAssetWad*100n) reason.push('Price deviation limit');
+  }
   if (input.lastExecutedAt !== null && input.now - input.lastExecutedAt < policy.cooldown) reason.push('Cooldown active');
   if (input.requestedAllocation > input.liquidAssets) reason.push('Insufficient liquidity');
   if (input.existingAllocation + input.requestedAllocation > input.eligibleCapital * policy.maxBps / 10_000n) reason.push('Allocation limit');
@@ -61,6 +79,9 @@ export function disabledStrategies(activeCount: number) {
 export type DryRunTransport = {
   call: () => Promise<unknown>;
   estimateGas: () => Promise<bigint>;
+  maximumGas?: bigint;
+  permissionAvailable?: () => Promise<boolean>;
+  circuitOpen?: () => boolean;
 };
 
 export class DryRunExecutor {
@@ -69,10 +90,12 @@ export class DryRunExecutor {
 
   simulate(decision: ReturnType<typeof evaluate>, transport: DryRunTransport) {
     if (!decision.eligible) return Promise.reject(new Error(decision.reason.join(', ')));
-    const cached = this.completed.get(decision.id);
-    if (cached !== undefined) return Promise.resolve(cached);
+    if (transport.circuitOpen?.()) return Promise.reject(Error('Executor circuit is open'));
+    const cached = transport.permissionAvailable ? undefined : this.completed.get(decision.id);
+    if (cached !== undefined) return transport.maximumGas !== undefined && cached > transport.maximumGas
+      ? Promise.reject(Error('Gas budget exceeded')) : Promise.resolve(cached);
     const existing = this.inFlight.get(decision.id);
-    if (existing) return existing;
+    if (existing) return this.checkResult(existing, transport);
     const promise = Promise.resolve().then(() => this.run(decision.id, transport));
     this.inFlight.set(decision.id, promise);
     return promise;
@@ -80,14 +103,23 @@ export class DryRunExecutor {
 
   private async run(id: string, transport: DryRunTransport) {
     try {
+      if (transport.permissionAvailable && !await transport.permissionAvailable()) throw Error('Executor permission revoked');
       await transport.call();
-      const gas = await transport.estimateGas();
-      if (gas <= 0n) throw Error('Invalid gas quote');
+      const gas = await this.checkResult(transport.estimateGas(), transport);
       if (this.completed.size >= 256) this.completed.clear();
       this.completed.set(id, gas);
       return gas;
     } finally {
       this.inFlight.delete(id);
     }
+  }
+
+  private async checkResult(result: Promise<bigint>, transport: DryRunTransport) {
+    const gas = await result;
+    if (gas <= 0n) throw Error('Invalid gas quote');
+    if (transport.maximumGas !== undefined && gas > transport.maximumGas) throw Error('Gas budget exceeded');
+    if (transport.circuitOpen?.()) throw Error('Executor circuit is open');
+    if (transport.permissionAvailable && !await transport.permissionAvailable()) throw Error('Executor permission revoked');
+    return gas;
   }
 }

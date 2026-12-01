@@ -48,3 +48,5 @@ pnpm.cmd --filter '@elysium/api' dev
 ```
 
 Browser tests require a running frontend and freshly deployed local fork for the wallet flow. Set `PLAYWRIGHT_CHANNEL=msedge` for an installed Edge browser or install Playwright’s Chromium. Source and operating notes are in [Architecture](docs/ARCHITECTURE.md), [Deployment](docs/DEPLOYMENT.md), and [Security](SECURITY.md).
+
+Phase 2 records Kinlend market reads and DEX quotes in the [market evidence](docs/PHASE2_MARKETS.md). The [deployment runbook](docs/DEPLOYMENT.md) covers the local D1 fixture, disposable executor recovery test and unsigned testnet preparation.

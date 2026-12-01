@@ -11,3 +11,7 @@ The registry records V4 PoolManager and Aero factory code presence. V4 requires 
 ## Reference system
 
 Reviewed the Quiver contracts repository at `18003713e960dada31c15de7535a56ec9ec28555`, including its README, architecture, security disclosure, vault, LP strategy, and executor documentation. The reference separates owner withdrawal and executor duties, tracks strategy returns, and bounds LP execution. Its latest repository targets Robinhood Chain and includes historical contract generations plus a perpetual strategy design. Elysium Vault uses separate per-asset custody and immutable direct contracts. It uses original code, design and branding. Quiver source is MIT-licensed and was used as an architectural reference. [Quiver contracts](https://github.com/quivervault/quiver-contracts/tree/18003713e960dada31c15de7535a56ec9ec28555)
+
+## Phase 2
+
+Kinlend market identity, rates, liquidity, ownership, realized accrual and DEX depth observations are recorded with on-chain provenance. No production candidate passed this phase’s release gates. [Phase 2 market evidence](PHASE2_MARKETS.md)

@@ -5,5 +5,6 @@
   "explorerUrl": "https://elysium.kinetiq.xyz/testnet-explorer",
   "factory": null,
   "depositsEnabled": false,
-  "strategiesEnabled": false
+  "strategiesEnabled": false,
+  "faucetUrl": "https://elysium.kinetiq.xyz/testnet-faucet"
 }

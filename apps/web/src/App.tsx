@@ -1,11 +1,12 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useConnect, useConnection, useConnectors, useDisconnect, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi';
-import { erc20Abi, encodeFunctionData, formatUnits, zeroAddress, type Address, type Hex, type Hash } from 'viem';
+import { erc20Abi, encodeFunctionData, formatUnits, isAddress, zeroAddress, type Address, type Hex, type Hash } from 'viem';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { developmentChainId, localDeployment, mainnet } from '@elysium/config';
 import { parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
 import type { Protocol } from '@elysium/shared';
+import { LendingMarkets } from './LendingMarkets';
 import protocolData from '../../../deployments/protocols.json';
 
 export const localMode = import.meta.env.VITE_MODE === 'local' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
@@ -41,7 +42,11 @@ export function App() {
   const [transaction, setTransaction] = useState('');
   const [hash, setHash] = useState<Hash>();
   const [pending, setPending] = useState(false);
-  const [confirm, setConfirm] = useState<null | 'create' | 'fund' | 'revoke'>(null);
+  const [executorInput, setExecutorInput] = useState('');
+  const [emergencyMinimum, setEmergencyMinimum] = useState('');
+  const [uncertain, setUncertain] = useState<Hash>();
+  const sending = useRef(false);
+  const [confirm, setConfirm] = useState<null | 'create' | 'fund' | 'revoke' | 'authorize' | 'emergency'>(null);
   const asset = mainnet.assets[assetIndex];
   const { address, chainId: walletChain } = useConnection();
   const connectors = useConnectors();
@@ -113,13 +118,32 @@ export function App() {
       });
     },
   });
+  const performance = useQuery({
+    queryKey: ['performance', vault.data?.address, vault.data?.blockNumber.toString()],
+    enabled: route === 'analytics' && Boolean(rpc && vault.data && deployment.data),
+    queryFn: async () => {
+      const current = vault.data!.blockNumber;
+      const deployedAt = BigInt(deployment.data!.deploymentBlock);
+      const fromBlock = current > deployedAt + 2000n ? current - 2000n : deployedAt;
+      const events = personalVaultAbi.filter(event => event.type === 'event' && ['Exited','PartiallyExited','Claimed'].includes(event.name));
+      const logs = await rpc!.getLogs({address:vault.data!.address,events,fromBlock,toBlock:current,strict:true});
+      let net = 0n;
+      return logs.map(log => {
+        const args = log.args as { assets?: bigint; realizedPnl?: bigint; fee?: bigint };
+        net += (args.assets ?? args.realizedPnl ?? 0n) - (args.fee ?? 0n);
+        return {block:String(log.blockNumber), pnl:Number(formatUnits(net,asset.decimals))};
+      });
+    },
+  });
   const wrongNetwork = Boolean(address && walletChain !== chainId);
-  const ready = Boolean(localMode && deployment.data && address && !wrongNetwork && rpc && wallet.data && network.isSuccess && !network.isError && Date.now() - network.dataUpdatedAt < 45000);
+  const ready = Boolean(localMode && deployment.data && address && !wrongNetwork && rpc && wallet.data && network.isSuccess && !network.isError && !uncertain && Date.now() - network.dataUpdatedAt < 45000);
   const showAmount = (value?: bigint) => value === undefined ? '—' : formatUnits(value, asset.decimals) + ' ' + asset.symbol;
 
   async function execute() {
-    if (!ready || !confirm || pending || !rpc || !address || !wallet.data || !deployment.data) return;
+    if (!ready || !confirm || sending.current || pending || !rpc || !address || !wallet.data || !deployment.data) return;
     const operation = confirm;
+    sending.current = true;
+    let submitted: Hash | undefined;
     setPending(true);
     setConfirm(null);
     setHash(undefined);
@@ -134,9 +158,11 @@ export function App() {
         const gas = await rpc.estimateGas(request);
         setTransaction('Estimated gas ' + gas.toLocaleString() + '. Verify the transaction in your wallet.');
         const tx = await signer.sendTransaction({ ...request, gas: gas * 12n / 10n, chain: signer.chain });
+        submitted = tx;
         setHash(tx);
         setTransaction('Waiting for on-chain confirmation…');
         const receipt = await rpc.waitForTransactionReceipt({ hash: tx, timeout: 60000 });
+        submitted = undefined;
         if (receipt.status !== 'success') throw Error('The transaction reverted on-chain.');
         return tx;
       };
@@ -146,8 +172,15 @@ export function App() {
       } else {
         const target = vault.data?.address;
         if (!target) throw Error('Create a personal vault for this asset first.');
-        if (operation === 'revoke') {
-          await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'setExecutor', args: [zeroAddress] }));
+        if (operation === 'revoke' || operation === 'authorize') {
+          const next = operation === 'revoke' ? zeroAddress : executorInput.trim();
+          if (!isAddress(next)) throw Error('Enter a valid executor address.');
+          await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'setExecutor', args: [next] }));
+          setExecutorInput('');
+        } else if (operation === 'emergency') {
+          const floor = emergencyMinimum.trim() === '0' ? 0n : parseAmount(emergencyMinimum, asset.decimals);
+          const tip = await rpc.getBlock();
+          await simulate(target, encodeFunctionData({abi:personalVaultAbi,functionName:'emergencyExit',args:[floor,tip.timestamp+300n]}));
         } else if (action === 'all') {
           await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'withdrawAll', args: [native] }));
         } else {
@@ -175,11 +208,27 @@ export function App() {
       setTransaction('Confirmed on the local Elysium fork.');
       setAmount('');
     } catch (error) {
-      setTransaction(errorText(error));
+      if (submitted) {
+        setUncertain(submitted);
+        setTransaction('A transaction was submitted but its receipt could not be confirmed. Check its status before continuing.');
+      } else setTransaction(errorText(error));
     } finally {
+      sending.current = false;
       setPending(false);
       await vault.refetch();
       if (vault.data) await records.refetch();
+    }
+  }
+
+  async function checkReceipt() {
+    if (!rpc || !uncertain) return;
+    try {
+      const receipt = await rpc.getTransactionReceipt({hash:uncertain});
+      setUncertain(undefined);
+      setTransaction(receipt.status === 'success' ? 'Transaction confirmed. Review the vault state before resuming.' : 'The submitted transaction reverted.');
+      await vault.refetch();
+    } catch {
+      setTransaction('Receipt unavailable. Review your wallet activity and check again before retrying.');
     }
   }
 
@@ -253,6 +302,13 @@ export function App() {
   else if (route === 'overview' || route === 'analytics') body = <>
     <div className="overview-head"><p>Inspect balances and confirmed activity by deposit asset.</p>{assetPicker()}</div>
     {notice && <div className="notice">{notice}</div>}{metrics}{chart}
+    {route === 'analytics' && <section className="panel chart"><h2>Realized strategy performance</h2>
+      <p>Net realized proceeds minus cost and assessed fees across position events in the latest 2,000 blocks.</p>
+      {performance.isError ? <div className="empty">Strategy history unavailable.</div> : performance.data?.length ?
+        <ResponsiveContainer width="100%" height={245}><AreaChart data={performance.data}>
+          <XAxis dataKey="block" /><YAxis /><Tooltip /><Area dataKey="pnl" name={'Realized ' + asset.symbol} stroke="#83e8bd" fill="#29493c" />
+        </AreaChart></ResponsiveContainer> : <div className="empty">No realized strategy events in this window.</div>}
+    </section>}
     {route === 'overview' && <div className="panel link-panel"><div><h2>Protocol availability</h2><p>Verified contract deployments and current strategy status.</p></div><a className="button secondary" href="#strategies">Explore strategies <Glyph>↗</Glyph></a></div>}
     </>;
   else if (route === 'explore' || route === 'vaults') body = <><div className="notice">{notice || 'Each wallet has one vault per deposit asset on the local fork.'}</div>
@@ -276,7 +332,7 @@ export function App() {
       <button className="button primary" disabled={!ready || !vault.data || pending}>Review transaction</button>
     </form></section>;
   else if (route === 'strategies') body = <><div className="notice">Yield strategies are disabled. Deposits on the local fork stay idle.</div>
-    <section className="protocol-list">{protocols.map(protocol => <article className="panel protocol" key={protocol.name}>
+    <LendingMarkets /><section className="protocol-list">{protocols.map(protocol => <article className="panel protocol" key={protocol.name}>
       <div className="panel-title"><div><h2>{protocol.name}</h2><p>{protocol.deployment}</p></div><span className="pill">Disabled</span></div>
       <p>{protocol.oracle}</p><p>{protocol.withdrawal}</p>
       {protocol.abiSource && <a className="text-button" href={protocol.abiSource} target="_blank" rel="noreferrer">Deployment source ↗</a>}
@@ -287,17 +343,32 @@ export function App() {
       <div className="empty">{records.isError ? 'History unavailable.' : 'No confirmed activity for this vault.'}</div>}</section></>;
   else if (route === 'security') body = <section className="panel prose"><h2>Custody and strategy risk</h2>
     <p>Only the owner can withdraw. The guardian can pause deposits and new allocations. The factory has no custody of vault balances. A vault remains subject to the deposit token’s controls, and liquidity positions can lose money or become illiquid.</p>
-    <p>Allocation stays disabled until price checks, withdrawal liquidity and adapter security are independently reviewed. The current application has not received an independent security audit.</p></section>;
+    <p>Allocation stays disabled until price checks, withdrawal liquidity and adapter security are independently reviewed. The current application has not received an independent security audit.</p><a className="text-button" href="#emergency">Emergency withdrawal</a></section>;
   else if (route === 'docs') body = <section className="panel prose"><h2>Start with a local fork</h2><p>Run the deployment commands in the repository README. Connect a dedicated development wallet to chain 31337 and create a personal vault. For WHYPE, select native HYPE to wrap on deposit or unwrap on withdrawal.</p>
     <h2>Withdraw directly</h2><p>Use the verified vault address, immutable owner and vault ABI. Call withdraw with an amount in base units or withdrawAll after the position is closed. The boolean parameter selects native unwrapping for a WHYPE vault.</p>
     <a className="text-button" href="https://elysium.kinetiq.xyz/docs/connecting-to-elysium" target="_blank" rel="noreferrer">Kinetiq network documentation ↗</a></section>;
+  else if (route === 'emergency') body = <section className="panel form-panel"><h2>Emergency withdrawal</h2>
+    <p>Idle funds can be withdrawn while deposits are paused. Review a strategy exit separately while a position is active.</p>{assetPicker()}
+    <p>Available idle {showAmount(vault.data?.available)}</p>
+    <a className="button secondary" href="#fund" onClick={() => setAction('withdraw')}>Withdraw available assets</a>
+    {vault.data?.activeAdapter && vault.data.activeAdapter !== zeroAddress && <>
+      <label className="field">Minimum strategy proceeds ({asset.symbol})<input inputMode="decimal" value={emergencyMinimum} onChange={e=>setEmergencyMinimum(e.target.value)} /></label>
+      <p>An emergency exit may realize a loss. A minimum of zero accepts any proceeds.</p>
+      <button className="button secondary" disabled={!ready || pending || !emergencyMinimum.trim()} onClick={()=>setConfirm('emergency')}>Review strategy exit</button>
+    </>}
+  </section>;
   else if (route === 'settings') body = <section className="panel form-panel"><h2>Network and permissions</h2><p>{networkLabel} · Chain {chainId}</p>{assetPicker()}
     <p>Vault executor {vault.data ? vault.data.executor === zeroAddress ? 'Disabled' : vault.data.executor : 'Unavailable'}</p>
+    <label className="field">Executor address<input value={executorInput} onChange={e=>setExecutorInput(e.target.value)} placeholder="0x…" /></label>
+    <button className="button secondary" disabled={!ready || !vault.data || !isAddress(executorInput.trim()) || executorInput.trim()===zeroAddress || pending}
+      onClick={()=>setConfirm('authorize')}>Review executor authorization</button>
     <button className="button secondary" disabled={!ready || !vault.data || vault.data.executor === zeroAddress || pending} onClick={() => setConfirm('revoke')}>Revoke executor</button>
     <button className="button secondary" disabled={network.isFetching} onClick={() => void network.refetch()}>Refresh network status</button></section>;
   else body = <div className="empty"><strong>Page unavailable</strong><a className="text-button" href="#overview">Return to overview</a></div>;
 
   const preview = confirm === 'create' ? 'Create a ' + asset.symbol + ' vault owned by ' + address :
+    confirm === 'authorize' ? 'Authorize ' + executorInput.trim() + ' for vault ' + vault.data?.address :
+    confirm === 'emergency' ? 'Exit the strategy with minimum proceeds of ' + emergencyMinimum + ' ' + asset.symbol :
     confirm === 'revoke' ? 'Revoke executor permissions for ' + vault.data?.address :
     (action === 'all' ? 'Withdraw all available ' + (native ? 'HYPE' : asset.symbol) : (action === 'deposit' ? 'Deposit ' : 'Withdraw ') + amount + ' ' + (native ? 'HYPE' : asset.symbol)) +
     (action === 'deposit' && !native ? '. Your wallet may also request an exact-token allowance.' : '.');
@@ -310,9 +381,9 @@ export function App() {
       {group.pages.map(([id, title, icon]) => <a key={id} className={route === id || (route === 'fund' && id === 'vaults') ? 'active' : ''} href={'#' + id} aria-current={route === id ? 'page' : undefined}><Glyph>{icon}</Glyph>{title}</a>)}</div>)}</nav>
       <div className="side-status"><span><i className={online ? 'online' : ''} />{online ? 'RPC connected' : 'RPC unavailable'}</span><small>Block {online ? network.data.number?.toLocaleString() : '—'}</small><small>Updated {lastUpdate}</small></div></aside>
     <main>
-      {route !== 'landing' && <div className="page-heading"><span className="eyebrow">ELYSIUM VAULT</span><h1>{route === 'fund' ? 'Deposit & withdraw' : titles[route] ?? 'Page unavailable'}</h1></div>}
+      {route !== 'landing' && <div className="page-heading"><span className="eyebrow">ELYSIUM VAULT</span><h1>{route === 'fund' ? 'Deposit & withdraw' : route === 'emergency' ? 'Emergency withdrawal' : titles[route] ?? 'Page unavailable'}</h1></div>}
       {status}{body}
-      {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}</section>}
+      {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}{uncertain && <button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}</section>}
       {confirm && <section className="panel preview" aria-label="Transaction preview"><h2>Transaction preview</h2><p>{preview}</p><p>Chain {chainId} · Local development gas only</p>
         <div className="actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button>
           <button className="button primary" disabled={!ready || pending} onClick={() => void execute()}>Simulate and sign</button></div></section>}

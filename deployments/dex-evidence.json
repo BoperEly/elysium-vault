@@ -1,0 +1,339 @@
+{
+  "chainId": 99901,
+  "block": "14828219",
+  "timestamp": "2026-12-01T20:40:31.000Z",
+  "hash": "0x30aadd9f41fb5b6de80f4fb0edc2743a96868adb728312c1f8183d460ee53611",
+  "activityFrom": "14822219",
+  "v2": {
+    "totalPairs": 94,
+    "enumeratedPairs": 94,
+    "candidates": [
+      {
+        "address": "0x30d39fA2cbe0C96FCb77346a376BEb8d94d80b51",
+        "pair": [
+          "0x260ED484ACFa59cDB39303C4cdb74E122E87bfCd",
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+        ],
+        "reserveUSDC": "125255",
+        "otherReserve": "11110046278806721005996985996",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "11096106030453216315830092332",
+            "curveAndFeeBps": 9988
+          },
+          {
+            "usdc": "1000",
+            "output": "11108650677963523091167713967",
+            "curveAndFeeBps": 9999
+          }
+        ],
+        "swapEvents": 0
+      },
+      {
+        "address": "0xCcB0489790efABbc6e1780de43b542b369a14E8a",
+        "pair": [
+          "0x61513e10074dc8cfF8F15294Ff0348364dbDB79a",
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+        ],
+        "reserveUSDC": "122283",
+        "otherReserve": "11110086973193688359065849962",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "11096477038372391557092169903",
+            "curveAndFeeBps": 9988
+          },
+          {
+            "usdc": "1000",
+            "output": "11108724477551473287041818533",
+            "curveAndFeeBps": 9999
+          }
+        ],
+        "swapEvents": 0
+      },
+      {
+        "address": "0xfEaAE4b769cC75c08AbBFE061D8368D6d6DDa1F5",
+        "pair": [
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "0xB830cb7b6684f51DB8817E8f5C5F645E19a3BB8b"
+        ],
+        "reserveUSDC": "121452",
+        "otherReserve": "10494618916733880609886333245",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "10481850193867826094191330982",
+            "curveAndFeeBps": 9988
+          },
+          {
+            "usdc": "1000",
+            "output": "10493340644709827151584212677",
+            "curveAndFeeBps": 9999
+          }
+        ],
+        "swapEvents": 0
+      },
+      {
+        "address": "0xeb4C88491512B67389FF73081573Bb318e0503ab",
+        "pair": [
+          "0x50C2FEeE340b0C1B5b975Fe137E25Af7d5503983",
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+        ],
+        "reserveUSDC": "119326",
+        "otherReserve": "11110059139181173406250961097",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "11096777954364899123875278634",
+            "curveAndFeeBps": 9989
+          },
+          {
+            "usdc": "1000",
+            "output": "11108729590267343676008751046",
+            "curveAndFeeBps": 9999
+          }
+        ],
+        "swapEvents": 0
+      },
+      {
+        "address": "0xE441BFF0956A9B3925090DEd45628e6dDE39A29b",
+        "pair": [
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "0xd8B24D1060E4e723b6b68869AbBCBcB71c767C3a"
+        ],
+        "reserveUSDC": "117912",
+        "otherReserve": "11110052599790608554645269021",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "11096928617372037123939572302",
+            "curveAndFeeBps": 9989
+          },
+          {
+            "usdc": "1000",
+            "output": "11108738804795672679663318708",
+            "curveAndFeeBps": 9999
+          }
+        ]
+      },
+      {
+        "address": "0x1e69ABB52273fE33D686e5983919eAc63fFA1b3B",
+        "pair": [
+          "0x5169E57E7929A8C61A78a0455A41E7f37126460E",
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+        ],
+        "reserveUSDC": "116994",
+        "otherReserve": "11110047347907508751835922497",
+        "quotes": [
+          {
+            "usdc": "100",
+            "output": "11097025428218952601979192771",
+            "curveAndFeeBps": 9989
+          },
+          {
+            "usdc": "1000",
+            "output": "11108743780836400252526851156",
+            "curveAndFeeBps": 9999
+          }
+        ]
+      }
+    ]
+  },
+  "v3": [
+    {
+      "address": "0xE2B34770bc5E1f4b845efE33B0084d96c8F4A3d7",
+      "fee": 100,
+      "liquidity": "0",
+      "quotes": [
+        {
+          "inputUSDC": 1,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        },
+        {
+          "inputUSDC": 100,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        },
+        {
+          "inputUSDC": 1000,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        }
+      ],
+      "impactBps": [
+        null,
+        null
+      ],
+      "swapEvents": 0
+    },
+    {
+      "address": "0xDa1D723b149736fD1D33373D5596612070c9eFBc",
+      "fee": 500,
+      "liquidity": "2869575852588771",
+      "quotes": [
+        {
+          "inputUSDC": 1,
+          "whypeOut": "14564602338612049",
+          "ticksCrossed": 0,
+          "quoteGas": "100499"
+        },
+        {
+          "inputUSDC": 100,
+          "whypeOut": "1450422920412015203",
+          "ticksCrossed": 0,
+          "quoteGas": "100515"
+        },
+        {
+          "inputUSDC": 1000,
+          "whypeOut": "5765978531840816978",
+          "ticksCrossed": 1,
+          "quoteGas": "3175359"
+        }
+      ],
+      "impactBps": [
+        "42",
+        "6042"
+      ],
+      "swapEvents": 133
+    },
+    {
+      "address": "0x7e757Dd5d042a3C024AbfEd380006438189A8955",
+      "fee": 3000,
+      "liquidity": "0",
+      "quotes": [
+        {
+          "inputUSDC": 1,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        },
+        {
+          "inputUSDC": 100,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        },
+        {
+          "inputUSDC": 1000,
+          "whypeOut": null,
+          "ticksCrossed": null,
+          "quoteGas": null
+        }
+      ],
+      "impactBps": [
+        null,
+        null
+      ],
+      "swapEvents": 0
+    },
+    {
+      "address": "0x5bbF2D96a995FA3E97372Ca4F611BAD86C670fD6",
+      "fee": 10000,
+      "liquidity": "73013276610",
+      "quotes": [
+        {
+          "inputUSDC": 1,
+          "whypeOut": "911207515491759",
+          "ticksCrossed": 1,
+          "quoteGas": "278280"
+        },
+        {
+          "inputUSDC": 100,
+          "whypeOut": "911207515491759",
+          "ticksCrossed": 1,
+          "quoteGas": "278280"
+        },
+        {
+          "inputUSDC": 1000,
+          "whypeOut": "911207515491759",
+          "ticksCrossed": 1,
+          "quoteGas": "278280"
+        }
+      ],
+      "impactBps": [
+        "9900",
+        "9990"
+      ],
+      "swapEvents": 0
+    }
+  ],
+  "poolSamples": [
+    {
+      "venue": "Aero",
+      "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+      "tokens": [
+        "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+      ],
+      "liquidity": "1797308302166340146",
+      "fee": 1167,
+      "has30MinuteObservations": true,
+      "tokenBalances": [
+        "340852133305",
+        "6486750053204982891978"
+      ]
+    },
+    {
+      "venue": "Aero",
+      "address": "0x180Aa783D1cFFc984CECb27B710686146A8905Db",
+      "tokens": [
+        "0x248888D396A546A69A188f3Deb476964e581E9d0",
+        "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+      ],
+      "liquidity": "1409658675425988407388515",
+      "fee": 95,
+      "has30MinuteObservations": true,
+      "tokenBalances": [
+        "95847159093300988210",
+        "149315769905379250862"
+      ]
+    },
+    {
+      "venue": "RamsesX",
+      "address": "0xFAAF52394737A2CcA1853798E5641A6d8E7e4D92",
+      "tokens": [
+        "0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327",
+        "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+      ],
+      "liquidity": "158181163946817728786334",
+      "fee": 13204,
+      "has30MinuteObservations": true,
+      "tokenBalances": [
+        "2363069042730696919713916",
+        "1748741746913486146454"
+      ]
+    }
+  ],
+  "v4": {
+    "initializeAvailable": true,
+    "pools": [
+      {
+        "id": "0x2743577ab78918a7e42c7a437690b5099f3c4eb00f829619cdd5467920a49844",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "fee": 8388608,
+        "tickSpacing": 60,
+        "hooks": "0x98e560081FE827BB718160a0fe5530E87331E0C4",
+        "sqrtPriceX96": "637127937697916871305848",
+        "tick": -234630,
+        "liquidity": "7980372500118"
+      }
+    ]
+  },
+  "nest": {
+    "id": "0x7bc032d75b742560db1a08dad3599623e39beae42856b592e132c0b498a62752",
+    "hook": "0xba9d1f542e82289aa658049aaa8c575340d43de3",
+    "hookBytes": 100,
+    "canonicalManagerLiquidity": "587706889429827661"
+  },
+  "sources": [
+    "https://developers.uniswap.org/docs/protocols/v4/deployments",
+    "https://docs.marketlab.sh/providers-execution/nest",
+    "https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/deployments/99901.json"
+  ]
+}

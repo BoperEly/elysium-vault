@@ -6,6 +6,8 @@ const good: Evaluation = {
   lastExecutedAt: null, enabled: true, risk: 'low', exitAvailable: true, liquidAssets: 100n, eligibleCapital: 1_000n,
   existingAllocation: 0n, requestedAllocation: 50n, observedStrategyProfit: 25n, expectedGrossBenefit: 25n,
   gasCost: 3n, expectedSlippageCost: 4n, expectedImpermanentLoss: 2n, exposureBps: 500, slippageBps: 20,
+  marketPrice: {source:'pool-twap',observedAt:9980,quotePerAssetWad:100n},
+  referencePrice: {source:'verified-reference-test',observedAt:9980,quotePerAssetWad:100n},
 };
 
 describe('dry-run policy', () => {
@@ -41,5 +43,24 @@ describe('dry-run policy', () => {
     const estimateGas = async () => 100n;
     await expect(engine.simulate(decision, { call, estimateGas })).rejects.toThrow('RPC offline');
     await expect(engine.simulate(decision, { call, estimateGas })).resolves.toBe(100n);
+  });
+
+  it('rejects unavailable, circular, stale and divergent price observations', () => {
+    expect(evaluate({...good,referencePrice:undefined}, 'balanced', 1n).reason).toContain('Fresh independent price required');
+    expect(evaluate({...good,referencePrice:good.marketPrice}, 'balanced', 1n).reason).toContain('Fresh independent price required');
+    expect(evaluate({...good,referencePrice:{...good.referencePrice!,observedAt:7000}}, 'balanced', 1n).eligible).toBe(false);
+    expect(evaluate({...good,referencePrice:{...good.referencePrice!,quotePerAssetWad:90n}}, 'balanced', 1n).reason).toContain('Price deviation limit');
+  });
+
+  it('rechecks revocation and circuit state, and enforces the gas budget', async () => {
+    const decision=evaluate(good,'balanced',1n);
+    const engine=new DryRunExecutor();
+    let allowed=true;
+    const transport={permissionAvailable:async()=>allowed,call:async()=>null,estimateGas:async()=>10n};
+    await expect(engine.simulate(decision,{...transport,maximumGas:9n})).rejects.toThrow('Gas budget');
+    await expect(engine.simulate(decision,{...transport,circuitOpen:()=>true})).rejects.toThrow('circuit');
+    await expect(engine.simulate(decision,transport)).resolves.toBe(10n);
+    allowed=false;
+    await expect(engine.simulate(decision,transport)).rejects.toThrow('revoked');
   });
 });

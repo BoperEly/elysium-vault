@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -21,6 +23,7 @@ jobs:
         with:
           version: v1.9.0
       - run: pnpm install --frozen-lockfile
+      - run: pnpm security:history
       - run: forge fmt --check
       - run: pnpm contracts:test
       - run: pnpm abi:export
@@ -29,6 +32,14 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Disposable executor recovery
+        run: |
+          anvil --host 127.0.0.1 --port 8546 --chain-id 31337 --silent > /tmp/elysium-executor-anvil.log 2>&1 &
+          for attempt in {1..30}; do
+            if cast chain-id --rpc-url http://127.0.0.1:8546 > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node tests/local-executor.mjs
       - run: pnpm exec playwright install --with-deps chromium
       - name: Browser navigation smoke
         run: |
@@ -55,6 +66,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm network:verify
       - run: forge test --match-path contracts/test/ElysiumFork.t.sol --fork-url https://rpc.elysium.kinetiq.xyz --fork-block-number 14790533 -vv
+      - run: forge test --match-path contracts/test/KinlendFork.t.sol --fork-url https://rpc.elysium.kinetiq.xyz --fork-block-number 14825990 -vv
       - run: pnpm exec playwright install --with-deps chromium
       - name: Local fork wallet flow
         env:

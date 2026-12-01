@@ -12,6 +12,8 @@ test('landing, dashboard and strategy states navigate on narrow screens', async 
   await page.getByRole('link', { name: 'Strategies', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible();
   await expect(page.getByText('Yield strategies are disabled.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Kinlend USDC markets'})).toBeVisible();
+  await expect(page.getByText('Allocation disabled',{exact:true})).toBeVisible();
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -96,4 +98,16 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
   await expect(page.getByText('Your wallet may also request an exact-token allowance.', {exact:false})).toBeVisible();
   await page.getByRole('button', { name: 'Simulate and sign' }).click();
   await expect(page.getByText('Available to withdraw 0.5 WHYPE')).toBeVisible({timeout:30000});
+  await page.getByRole('link',{name:'Settings'}).click();
+  await page.getByRole('textbox',{name:'Executor address'}).fill(accounts[4]);
+  await page.getByRole('button',{name:'Review executor authorization'}).click();
+  await page.getByRole('button',{name:'Simulate and sign'}).click();
+  const revoke = page.getByRole('button',{name:'Revoke executor'});
+  await expect(revoke).toBeEnabled();
+  await revoke.click();
+  await page.getByRole('button',{name:'Simulate and sign'}).click();
+  await expect(revoke).toBeDisabled();
+  await page.getByRole('link',{name:'Security & risk'}).click();
+  await page.getByRole('link',{name:'Emergency withdrawal'}).click();
+  await expect(page.getByText('Available idle 0.5 WHYPE')).toBeVisible();
 });

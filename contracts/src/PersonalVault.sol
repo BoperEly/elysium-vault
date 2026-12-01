@@ -9,7 +9,7 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {StrategyRegistry} from "./StrategyRegistry.sol";
 import {RiskManager} from "./RiskManager.sol";
-import {IStrategyAdapter} from "./interfaces/IStrategyAdapter.sol";
+import {IStrategyAdapter, IPartialStrategyAdapter} from "./interfaces/IStrategyAdapter.sol";
 
 interface IWrappedNative {
     function deposit() external payable;
@@ -45,7 +45,7 @@ contract PersonalVault is ReentrancyGuard {
     int256 public grossRealizedPnl;
     uint256 public feeAccrued;
     uint256 public feeClaimable;
-    uint256 private pendingRewards;
+    uint256 private pendingFeeBase;
 
     constructor(
         address owner_,
@@ -59,6 +59,7 @@ contract PersonalVault is ReentrancyGuard {
             revert InvalidAmount();
         }
         if ((feeBps_ == 0) != (feeRecipient_ == address(0))) revert InvalidAmount();
+        if (feeRecipient_ == address(this)) revert InvalidAmount();
         owner = owner_;
         asset = IERC20(asset_);
         assets = assets_;
@@ -85,7 +86,7 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function _availableIdleAssets() private view returns (uint256) {
-        uint256 reserved = feeClaimable + Math.mulDiv(pendingRewards, feeBps, 10_000, Math.Rounding.Ceil);
+        uint256 reserved = feeClaimable + Math.mulDiv(pendingFeeBase, feeBps, 10_000, Math.Rounding.Ceil);
         return idleAssets() - reserved;
     }
 
@@ -94,11 +95,11 @@ contract PersonalVault is ReentrancyGuard {
         uint256 amount = feeClaimable;
         if (amount == 0) revert InvalidAmount();
         feeClaimable = 0;
-        asset.safeTransfer(feeRecipient, amount);
+        _payToken(feeRecipient, amount);
         emit FeesClaimed(amount);
     }
 
-    function realizedPnl() external view returns (int256) {
+    function realizedPnl() external view nonReentrantView returns (int256) {
         return grossRealizedPnl - feeAccrued.toInt256();
     }
 
@@ -133,7 +134,9 @@ contract PersonalVault is ReentrancyGuard {
     function deposit(uint256 amount) external onlyOwner nonReentrant {
         uint256 beforeBalance = idleAssets();
         _checkDeposit(beforeBalance, amount);
+        uint256 ownerBalance = asset.balanceOf(msg.sender);
         asset.safeTransferFrom(msg.sender, address(this), amount);
+        if (amount > ownerBalance || asset.balanceOf(msg.sender) != ownerBalance - amount) revert InvalidSettlement();
         _recordDeposit(beforeBalance, amount);
     }
 
@@ -184,6 +187,25 @@ contract PersonalVault is ReentrancyGuard {
         _exit(minimumAssets, deadline);
     }
 
+    function exitPartial(uint256 units, uint256 minimumAssets, uint256 deadline) external onlyOwner nonReentrant {
+        if (units == 0 || units >= positionUnits || minimumAssets == 0) revert InvalidAmount();
+        address adapter = _exitAdapter(deadline);
+        uint256 cost = Math.mulDiv(positionCost, units, positionUnits);
+        uint256 remaining = positionUnits - units;
+        uint256 beforeBalance = idleAssets();
+        IPartialStrategyAdapter(adapter).exitPartial(units, minimumAssets, deadline);
+        uint256 proceeds = idleAssets() - beforeBalance;
+        if (proceeds < minimumAssets || IStrategyAdapter(adapter).positionUnits(address(this)) != remaining) {
+            revert InvalidSettlement();
+        }
+        int256 pnl = proceeds.toInt256() - cost.toInt256();
+        grossRealizedPnl += pnl;
+        if (proceeds > cost) pendingFeeBase += proceeds - cost;
+        positionUnits = remaining;
+        positionCost -= cost;
+        emit PartiallyExited(adapter, units, proceeds, pnl);
+    }
+
     function emergencyExit(uint256 minimumAssets, uint256 deadline) external onlyOwner nonReentrant {
         _exit(minimumAssets, deadline);
     }
@@ -201,16 +223,20 @@ contract PersonalVault is ReentrancyGuard {
         }
         // Rewards settle in the deposit asset. Fee assessment waits until the position closes.
         grossRealizedPnl += proceeds.toInt256();
-        pendingRewards += proceeds;
+        pendingFeeBase += proceeds;
         emit Claimed(adapter, proceeds);
     }
 
-    function _exit(uint256 minimumAssets, uint256 deadline) private {
-        address adapter = activeAdapter;
+    function _exitAdapter(uint256 deadline) private view returns (address adapter) {
+        adapter = activeAdapter;
         if (adapter == address(0)) revert StrategyUnavailable();
         (address reviewedAsset, bytes32 reviewedCodeHash,) = strategies.approvals(adapter);
         if (reviewedAsset != address(asset) || adapter.codehash != reviewedCodeHash) revert StrategyUnavailable();
         RiskManager.validateDeadline(deadline);
+    }
+
+    function _exit(uint256 minimumAssets, uint256 deadline) private {
+        address adapter = _exitAdapter(deadline);
         uint256 beforeBalance = idleAssets();
         IStrategyAdapter(adapter).exit(minimumAssets, deadline);
         uint256 proceeds = idleAssets() - beforeBalance;
@@ -223,7 +249,7 @@ contract PersonalVault is ReentrancyGuard {
         activeAdapter = address(0);
         positionCost = 0;
         positionUnits = 0;
-        pendingRewards = 0;
+        pendingFeeBase = 0;
         uint256 fee = _settleFee();
         emit Exited(adapter, proceeds, pnl, fee);
     }
@@ -255,18 +281,29 @@ contract PersonalVault is ReentrancyGuard {
         if (unwrap) {
             if (address(asset) != assets.wrappedNative()) revert InvalidAmount();
             uint256 beforeBalance = address(this).balance;
+            uint256 beforeWrapped = idleAssets();
             IWrappedNative(address(asset)).withdraw(amount);
-            if (address(this).balance != beforeBalance + amount) revert InvalidSettlement();
+            if (address(this).balance != beforeBalance + amount || idleAssets() != beforeWrapped - amount) {
+                revert InvalidSettlement();
+            }
             (bool success,) = owner.call{value: amount}("");
             if (!success) revert NativeTransferFailed();
         } else {
-            uint256 beforeBalance = asset.balanceOf(owner);
-            asset.safeTransfer(owner, amount);
-            if (asset.balanceOf(owner) != beforeBalance + amount) revert InvalidSettlement();
+            _payToken(owner, amount);
         }
         emit Withdrawn(amount, unwrap);
     }
 
+    function _payToken(address recipient, uint256 amount) private {
+        uint256 beforeVault = idleAssets();
+        uint256 beforeRecipient = asset.balanceOf(recipient);
+        asset.safeTransfer(recipient, amount);
+        if (idleAssets() != beforeVault - amount || asset.balanceOf(recipient) != beforeRecipient + amount) {
+            revert InvalidSettlement();
+        }
+    }
+
+    event PartiallyExited(address indexed adapter, uint256 units, uint256 proceeds, int256 realizedPnl);
     event Deposited(uint256 assets);
     event Withdrawn(uint256 assets, bool unwrapped);
     event ExecutorSet(address indexed executor);

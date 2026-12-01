@@ -12,3 +12,16 @@
 - [ ] Provision and exercise a Cloudflare D1 binding, confirm index capacity in the deployment environment and run hosted CI.
 - [ ] Qualify documented testnet assets before considering a testnet deployment.
 - [ ] Design and test signer authorization, durable execution journal, nonce handling, confirmations and reorg recovery before enabling live automation.
+
+## Phase 2
+
+- [x] Verify Kinlend contract state, market parameters and captured event history.
+- [x] Survey 94 V2 pairs, canonical V3 quotes and selected Aero, Ramses, V4 and Nest pools.
+- [x] Harden exact-transfer accounting and add guarded partial strategy exits.
+- [x] Validate durable local job reservation, same-nonce replacement, confirmations and reorg recovery.
+- [x] Add read-only lending evidence, executor permissions, and emergency exit UI.
+- [x] Validate local D1 migrations and scheduled heartbeat persistence.
+- [x] Add chain-guarded unsigned testnet preparation.
+- [ ] Independently verify a safe market, pricing and an economically realistic unwind before adding a production strategy.
+- [ ] Owner review of public publishing license and explicit public push approval.
+- [ ] Owner Cloudflare authentication and separate hosted testnet or production deployment approval.

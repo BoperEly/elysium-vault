@@ -1,0 +1,649 @@
+{
+  "chainId": 99901,
+  "source": "https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/deployments/99901.json",
+  "block": "14825990",
+  "hash": "0x220f41c07452d90d59bcd109d6d8cb2371226b9480786e9b3d747c0c7605d7b3",
+  "timestamp": "2026-12-01T20:36:44.000Z",
+  "core": {
+    "address": "0x8410eD2fCec62F4B314B15697F9c5e5524763A10",
+    "bytes": 15582,
+    "hash": "0x7c8b03a91fc248f7cace1ebd457b817b9d65873f484ba509bb7f670018c42eb4",
+    "eip1967": [
+      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+    "feeRecipient": "0x0000000000000000000000000000000000000000",
+    "cashUSDC": "1827714110",
+    "irm": {
+      "address": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+      "bytes": 2282,
+      "hash": "0xa12be1c66acf714129ae8671b2f2d58bcee5e3b089d06f8ef2a6014b14576266",
+      "eip1967": [
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000"
+      ]
+    },
+    "irmEnabled": true,
+    "ownerRuntimeBytes": 0
+  },
+  "vaults": [
+    {
+      "address": "0x5F2457E5d6FB28509e29b9b5330fD186b8D458D5",
+      "bytes": 19689,
+      "hash": "0x8599683b8fb44a2b22015d495afe760f3ba0ea7bcbef2fc9b29d7c9d4006e19e",
+      "eip1967": [
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+      "curator": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+      "guardian": "0x0000000000000000000000000000000000000000",
+      "timelock": "86400",
+      "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "totalAssets": "1328037539"
+    },
+    {
+      "address": "0x62De41A1521cFC6EEb4ff1E2199c1c8f8A80Ffc5",
+      "bytes": 19689,
+      "hash": "0x154275b4f53075f6908fe8d88d23e8fb38ef49bd0ba0d0efe0a357dbfa37a561",
+      "eip1967": [
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+      "curator": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+      "guardian": "0x0000000000000000000000000000000000000000",
+      "timelock": "86400",
+      "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "totalAssets": "449677039"
+    }
+  ],
+  "markets": [
+    {
+      "id": "0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f",
+      "createdBlock": "13772875",
+      "creationTx": "0x52345aae7911c4956cabdc0734db7b79d6593f8d309e36f02b12dbddd2b84d37",
+      "symbol": "WHYPE",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+        "oracle": "0xcF5cc18A09023D15756b538Fd355d3f5f8393c1a",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "770000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "1378037071",
+        "totalSupplyShares": "1378037071000000",
+        "totalBorrowAssets": "50000000",
+        "totalBorrowShares": "50000000000000",
+        "lastUpdate": "1796125916",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "1328037071",
+      "cashBoundAssets": "1328037071",
+      "utilizationBps": "362",
+      "borrowRatePerSecondWad": "308802323",
+      "currentSimpleSupplyAprBps": "3",
+      "oracle": {
+        "address": "0xcF5cc18A09023D15756b538Fd355d3f5f8393c1a",
+        "bytes": 4612,
+        "hash": "0xbbd4e8217569a108c36783ad81d669182dcab7a6c52ae4109035fe9651048fda",
+        "price": "68668541484750992990653714",
+        "windowSeconds": 1800,
+        "pool1": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+        "pool2": "0x0000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "id": "0x4bb7df1e48b6fe486059c262f7640866945d2357bc1e07515158e24be0771f97",
+      "createdBlock": "13772883",
+      "creationTx": "0x9d10ea8b09d7378847a0865ce87106e9ce70dd55c6e473d13f1e35f9a3218f12",
+      "symbol": "kHYPE",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x248888D396A546A69A188f3Deb476964e581E9d0",
+        "oracle": "0x6f5d635bDa7Bf87dF92c9bAAb04BE15210A7f542",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "770000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "100000009",
+        "totalSupplyShares": "99999991000001",
+        "totalBorrowAssets": "50000009",
+        "totalBorrowShares": "50000000000000",
+        "lastUpdate": "1796142163",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "50000000",
+      "cashBoundAssets": "50000000",
+      "utilizationBps": "5000",
+      "borrowRatePerSecondWad": "729471428",
+      "currentSimpleSupplyAprBps": "115",
+      "oracle": {
+        "address": "0x6f5d635bDa7Bf87dF92c9bAAb04BE15210A7f542",
+        "bytes": 4612,
+        "hash": "0x4686cb96f4c85fb85490222ca798471b1b4762eb8a87efa7a54b7ed4cc1653c9",
+        "price": "70604211310982556930353164",
+        "windowSeconds": 1800,
+        "pool1": "0x180Aa783D1cFFc984CECb27B710686146A8905Db",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0xec255cc59bebc329dde7645046a10ce3c69767bee3bd1b93fb3218ad9b778dd6",
+      "createdBlock": "13772888",
+      "creationTx": "0x6f2140abc767204721ecb1775d91ad50c4c63be0e6e2a607156ede6e096f9bf8",
+      "symbol": "KNTQ",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+        "oracle": "0x1Ecf45284Ac9F7e6b6F758e937C08c32feE62232",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "625000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796052196",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "292305289",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x1Ecf45284Ac9F7e6b6F758e937C08c32feE62232",
+        "bytes": 4612,
+        "hash": "0x8257720ef4ad8d025849570f16953c1c50629f25aa84e4d3bf6637310d08b59f",
+        "price": "268761298215519205198447",
+        "windowSeconds": 1800,
+        "pool1": "0x5ecB73050f35D8bD67231512C3bef91ad0b3dcc7",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0xb0cb54301d3cd46acf226a71909d7e36ef4b4ab24efda9e226a4da995761578d",
+      "createdBlock": "13772894",
+      "creationTx": "0x599d72252b6a33070c21f5a5812eeff44cb3d78c4c7c5e263c28b80ba397be30",
+      "symbol": "MONTRA",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327",
+        "oracle": "0x5EC9Af850176217845445468eD3941486B18bD04",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "449677039",
+        "totalSupplyShares": "449677039000000",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796092254",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "449677039",
+      "cashBoundAssets": "449677039",
+      "utilizationBps": "0",
+      "borrowRatePerSecondWad": "282818578",
+      "currentSimpleSupplyAprBps": "0",
+      "oracle": {
+        "address": "0x5EC9Af850176217845445468eD3941486B18bD04",
+        "bytes": 4612,
+        "hash": "0xf4807079c10d997b49c326edddbeb4aac9a9d3d5ae91b6736465f409b15ad084",
+        "price": "34299355076741651308527",
+        "windowSeconds": 1800,
+        "pool1": "0xFAAF52394737A2CcA1853798E5641A6d8E7e4D92",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0x6df7dc6ce225acb3ffab9314ef0e262d958a0613494a086d8da8351b375a5e40",
+      "createdBlock": "13797096",
+      "creationTx": "0xf4caadfb9370a19aa132705476aaec60517640e2268aa8833e01f6ff5705524e",
+      "symbol": "LiquidV",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0xd12609Ddb1CD18280C7C14fB2CB5091CFEa37f2D",
+        "oracle": "0xdc8037308fdb068Fa562AAE39AAdc89088130aF6",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796054650",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "292845896",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0xdc8037308fdb068Fa562AAE39AAdc89088130aF6",
+        "bytes": 4612,
+        "hash": "0x8e6defd130bd050a50e65bc060185c33d6922b22ebbfddd775c3a13f5f58ce19",
+        "price": "2262708342660356955619",
+        "windowSeconds": 1800,
+        "pool1": "0x3D364901a3d4Cb33597Fc76C60eA2A93a5E413fE",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0xbd31c068a7d0f7ef8ef7ceac0538c73be2d6bc9a26da1184f5f427fa62d4dd29",
+      "createdBlock": "13815783",
+      "creationTx": "0x55d26e0de8eb866d0d3ff90d8a5eb61d3c78f7b0c8e11ab20aef88bbdeba0112",
+      "symbol": "UNSEEN",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x6d1523348ad84210eE51d08676618fF5DD2B2819",
+        "oracle": "0x679ad3146CfB5cd5F0047D59125888F88299F188",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796056511",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "293257067",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x679ad3146CfB5cd5F0047D59125888F88299F188",
+        "bytes": 4612,
+        "hash": "0x0d04448afb083d37b77863deed9846891fb6514adfb83c5c36e3e15b5f5a612e",
+        "price": "1902314213155776821675",
+        "windowSeconds": 1800,
+        "pool1": "0x69c6e1Ab4d3B4A6D7810C6c383e429570B7147c0",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0xccfdd9c1f6a3f8516f4ffdaeaa8041ff20dee24969ef3f901048805289675bf0",
+      "createdBlock": "13950136",
+      "creationTx": "0x8b0630acfce9faba062b0651be1317a04965fe81b4342ad9a265242e92fdaded",
+      "symbol": "UETH",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x7A66A75fe41Bc26867C17fe1bc7D1C076EBd4eCd",
+        "oracle": "0x8283b5E03B4AaCa6679a5B5d61D53212c1FDf5af",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796069835",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "296231122",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x8283b5E03B4AaCa6679a5B5d61D53212c1FDf5af",
+        "bytes": 4612,
+        "hash": "0xc0788dec1f19e96a3f59cf46436374b7e9562903029dbc3df194b722c2e7eb06",
+        "price": "1686871853683037416631065959",
+        "windowSeconds": 1800,
+        "pool1": "0xb349B9E1227d6a77A232518d22109544C8302E38",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0x2d32dc85390979a86c0c9887ac25c984a2f104907880dd60fe5bcbb18ffd73ff",
+      "createdBlock": "13999974",
+      "creationTx": "0x553d207af331faa464a6f592aead73dc5fb1b7d089b093fcab55b46f8bd39686",
+      "symbol": "EQNVDA",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x5CeFf5C7316067b81B537a9aE011d6882f0A558A",
+        "oracle": "0x1D4657dc888Bf29f643a7f3C8994aD6D9df29A0F",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796074790",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "297350667",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x1D4657dc888Bf29f643a7f3C8994aD6D9df29A0F",
+        "bytes": 1241,
+        "hash": "0x5637c4dc5b2727ff827dc60823571e1c4a4f0ab504e29b2659b5fb212e772973",
+        "price": "1574154024700000000000000000000000000",
+        "windowSeconds": null,
+        "pool1": null,
+        "pool2": null
+      }
+    },
+    {
+      "id": "0xf2512d544ca51af56a584ad464a3662ad3940be3d1606a842aabe3839bf6339b",
+      "createdBlock": "13999995",
+      "creationTx": "0x1bd34404a954e028a60a22c72ed1950152be1a808478fee992ab39fed5efa223",
+      "symbol": "EQSPCX",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x8264c91CedFE6CC078116083d5a3e198c16B1898",
+        "oracle": "0x3f6ef3Ae920AA71119E6dB5c2b8B108a84b8F9Cd",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796074792",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "297351120",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x3f6ef3Ae920AA71119E6dB5c2b8B108a84b8F9Cd",
+        "bytes": 1241,
+        "hash": "0x7aa9937d61ecf80a4da66165fdf098ad1561e8415247a63354b5d126542f14a3",
+        "price": "1380580000000000000000000000000000000",
+        "windowSeconds": null,
+        "pool1": null,
+        "pool2": null
+      }
+    },
+    {
+      "id": "0xaddd5e07cfcb9f52d6f18eea7aead743adaa95a2d566f9af9e0e3649320e745e",
+      "createdBlock": "14000019",
+      "creationTx": "0x82faf03b69258a4685fa5ee2fca8369ce2144bf9d32c95d0c2be603473ad5a48",
+      "symbol": "EQTSLA",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x7559191F12413d122493Fe43dE6d0B4544C6579F",
+        "oracle": "0x82E5B8DdDD858Ae8316A4b29220cfA35B3D5CC43",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796074794",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "297351574",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x82E5B8DdDD858Ae8316A4b29220cfA35B3D5CC43",
+        "bytes": 1241,
+        "hash": "0x8ddb332e94e7a493948393b21bdde226c501705ab04a0ffa5f3022382be0c12b",
+        "price": "4230262500000000000000000000000000000",
+        "windowSeconds": null,
+        "pool1": null,
+        "pool2": null
+      }
+    },
+    {
+      "id": "0x14ad714914225f9d121d059d650dca345509140e5a1b2fa459b89dc989e1e550",
+      "createdBlock": "14695200",
+      "creationTx": "0x8f734fb564e0f9a0ea2fd1446df169e1a4a15964eb58da61cd58d4449b230b75",
+      "symbol": "BLOB",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x547A2a9C5AF6E4372EAD794e80EaF3F42dbBaaaC",
+        "oracle": "0xC3F72CeC095528D365e69453352fBc6C74f424DD",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796144280",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "313824581",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0xC3F72CeC095528D365e69453352fBc6C74f424DD",
+        "bytes": 4612,
+        "hash": "0x3e473123e1fd6466d66f34c6109d12ea8775b1fe6877571f1f7d34a3351a2cc9",
+        "price": "1603806211478230321066",
+        "windowSeconds": 1800,
+        "pool1": "0x87F04c2b3be96082A868A09A9D63491a26b38F94",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    },
+    {
+      "id": "0x82fc75c54dd7050457611c824079a7058321b34706759c381c58ce09ac6ddca1",
+      "createdBlock": "14695218",
+      "creationTx": "0x861c19c212fdeacc469a4ebe2ac2941b64c0f3280f13a30aeab28af41e4cbc96",
+      "symbol": "ICE",
+      "canonicalUSDC": true,
+      "params": {
+        "loanToken": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "collateralToken": "0x49c08C6Bb912f512A467a2973FB93Cb2c91436dE",
+        "oracle": "0x96CF5C052553e5e0A52CC881FC56a2ceE6d16fa9",
+        "irm": "0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64",
+        "lltv": "385000000000000000"
+      },
+      "state": {
+        "totalSupplyAssets": "0",
+        "totalSupplyShares": "0",
+        "totalBorrowAssets": "0",
+        "totalBorrowShares": "0",
+        "lastUpdate": "1796144282",
+        "fee": "0"
+      },
+      "availableAccountingAssets": "0",
+      "cashBoundAssets": "0",
+      "utilizationBps": null,
+      "borrowRatePerSecondWad": "313825076",
+      "currentSimpleSupplyAprBps": null,
+      "oracle": {
+        "address": "0x96CF5C052553e5e0A52CC881FC56a2ceE6d16fa9",
+        "bytes": 4612,
+        "hash": "0xc8040208450d4b813234ab6800b7fb13db2d825fadb8ede7c55ac2ac8a55212f",
+        "price": "3927624948317420890127",
+        "windowSeconds": 1800,
+        "pool1": "0x779491Fc569c408c4bbB65390D1b873419D3918b",
+        "pool2": "0x97796D80b6A1db78632f7451196b04f307329EB6"
+      }
+    }
+  ],
+  "recent": {
+    "from": "14805990",
+    "accrued": 0,
+    "liquidations": 0,
+    "realizedByMarket": [
+      {
+        "id": "0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0x4bb7df1e48b6fe486059c262f7640866945d2357bc1e07515158e24be0771f97",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xec255cc59bebc329dde7645046a10ce3c69767bee3bd1b93fb3218ad9b778dd6",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xb0cb54301d3cd46acf226a71909d7e36ef4b4ab24efda9e226a4da995761578d",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0x6df7dc6ce225acb3ffab9314ef0e262d958a0613494a086d8da8351b375a5e40",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xbd31c068a7d0f7ef8ef7ceac0538c73be2d6bc9a26da1184f5f427fa62d4dd29",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xccfdd9c1f6a3f8516f4ffdaeaa8041ff20dee24969ef3f901048805289675bf0",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0x2d32dc85390979a86c0c9887ac25c984a2f104907880dd60fe5bcbb18ffd73ff",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xf2512d544ca51af56a584ad464a3662ad3940be3d1606a842aabe3839bf6339b",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0xaddd5e07cfcb9f52d6f18eea7aead743adaa95a2d566f9af9e0e3649320e745e",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0x14ad714914225f9d121d059d650dca345509140e5a1b2fa459b89dc989e1e550",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      },
+      {
+        "id": "0x82fc75c54dd7050457611c824079a7058321b34706759c381c58ce09ac6ddca1",
+        "accruedBorrowInterest": "0",
+        "realizedBadDebt": "0"
+      }
+    ]
+  },
+  "decision": "disabled",
+  "reason": "Independent collateral pricing, execution and liquidation resilience, and exact deployed-source review have not been established.",
+  "history": {
+    "from": "13772683",
+    "liquidations": 0,
+    "accruals": 40,
+    "badDebtAssets": "0",
+    "markets": [
+      {
+        "id": "0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0x4bb7df1e48b6fe486059c262f7640866945d2357bc1e07515158e24be0771f97",
+        "interest": "9",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xec255cc59bebc329dde7645046a10ce3c69767bee3bd1b93fb3218ad9b778dd6",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xb0cb54301d3cd46acf226a71909d7e36ef4b4ab24efda9e226a4da995761578d",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0x6df7dc6ce225acb3ffab9314ef0e262d958a0613494a086d8da8351b375a5e40",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xbd31c068a7d0f7ef8ef7ceac0538c73be2d6bc9a26da1184f5f427fa62d4dd29",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xccfdd9c1f6a3f8516f4ffdaeaa8041ff20dee24969ef3f901048805289675bf0",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0x2d32dc85390979a86c0c9887ac25c984a2f104907880dd60fe5bcbb18ffd73ff",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xf2512d544ca51af56a584ad464a3662ad3940be3d1606a842aabe3839bf6339b",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0xaddd5e07cfcb9f52d6f18eea7aead743adaa95a2d566f9af9e0e3649320e745e",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0x14ad714914225f9d121d059d650dca345509140e5a1b2fa459b89dc989e1e550",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      },
+      {
+        "id": "0x82fc75c54dd7050457611c824079a7058321b34706759c381c58ce09ac6ddca1",
+        "interest": "0",
+        "liquidations": 0,
+        "badDebtAssets": "0"
+      }
+    ]
+  }
+}

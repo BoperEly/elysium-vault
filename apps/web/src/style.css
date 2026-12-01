@@ -17,3 +17,5 @@ main{min-width:0;width:100%;max-width:1500px;padding:38px 46px 24px;margin:0 aut
 @media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr);grid-template-rows:62px minmax(calc(100dvh - 62px),auto)}.topbar{padding:0 12px}.top-actions{gap:7px}.brand{font-size:14px;gap:6px}.brandmark{width:29px;height:29px;font-size:24px}.network,.account{display:none!important}.menu{display:inline-flex}.sidebar{display:none;top:62px;position:fixed;z-index:2;left:0;width:min(265px,88vw);height:calc(100dvh - 62px);box-shadow:0 20px 40px #0008}.sidebar.open{display:flex}main{padding:22px 15px}.hero{padding:36px 22px;min-height:410px}.hero-emblem{right:-10%;width:64%;opacity:.35}.landing-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:430px){.protocol-list{grid-template-columns:minmax(0,1fr)}.panel,.metric{padding:14px}.overview-head{align-items:end}.actions{gap:8px}.button{padding-inline:9px}.hero h1{font-size:54px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+.lending-market{margin:14px 0}.lending-market .history{margin:13px 0}.lending-market code{font-size:.8em;color:var(--muted)}

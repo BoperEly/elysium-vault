@@ -1,6 +1,7 @@
 import { createPublicClient, http, isAddress, getAddress, parseAbiItem, type Address } from 'viem';
 import { mainnet } from '@elysium/config';
 import { disabledStrategies } from '@elysium/executor';
+import kinlend from '../../../deployments/kinlend-evidence.json';
 import protocols from '../../../deployments/protocols.json';
 
 interface Statement {
@@ -128,6 +129,7 @@ export async function handle(request: Request, env: Env) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
   const path = new URL(request.url).pathname;
   if (path === '/health') return json({ status: 'ok', indexConfigured: Boolean(indexConfig(env)), mode: 'read-only' });
+  if (path === '/markets/kinlend') return json(kinlend, 200, 300);
   if (path === '/protocols') return json({ protocols }, 200, 300);
   if (path === '/network') {
     try {

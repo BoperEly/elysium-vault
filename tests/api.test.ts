@@ -16,6 +16,26 @@ it('validates API inputs and reports unavailable indexing and RPC', async () => 
   expect((await handle(request('/network'), { RPC_URL: 'http://127.0.0.1:1' })).status).toBe(503);
 });
 
+it('rejects a stale primary and accepts a fresh fallback only on Elysium', async () => {
+  function makeRpc(primaryAge: number, fallbackChain: string) {
+    return vi.fn(async (url: string, options?: RequestInit) => {
+      const {id,method} = JSON.parse(String(options?.body));
+      const primary=url.includes('primary');
+      const timestamp=BigInt(Math.floor(Date.now()/1000)-(primary?primaryAge:2));
+      const result=method==='eth_chainId' ? (primary?'0x1863d':fallbackChain) :
+        {number:'0x100',timestamp:'0x'+timestamp.toString(16),transactions:[]};
+      return Response.json({jsonrpc:'2.0',id,result});
+    });
+  }
+  const env={RPC_URL:'https://primary.invalid',RPC_FALLBACK:'https://fallback.invalid'};
+  vi.stubGlobal('fetch',makeRpc(3600,'0x1863d'));
+  try {
+    expect((await handle(request('/network'),env)).status).toBe(200);
+    vi.stubGlobal('fetch',makeRpc(3600,'0x1'));
+    expect((await handle(request('/network'),env)).status).toBe(503);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('restarts an index from its origin on a finalized checkpoint mismatch', async () => {
   const recorded: unknown[][] = [];
   const db = {

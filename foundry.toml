@@ -11,9 +11,9 @@ optimizer = true
 optimizer_runs = 200
 
 [fuzz]
-runs = 256
+runs = 512
 
 [invariant]
-runs = 64
-depth = 64
+runs = 128
+depth = 96
 fail_on_revert = true

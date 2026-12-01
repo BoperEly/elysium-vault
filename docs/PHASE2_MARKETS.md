@@ -1,0 +1,36 @@
+# Phase 2 Elysium market evidence
+
+## Kinlend
+
+The published repository and deployment records identify the Elysium deployment as a Kinlend-operated Morpho Blue instance with upstream MetaMorpho vault code and custom oracles. No Elysium entry was found in Morpho’s official deployment directory. Direct RPC on chain 99901 confirmed Morpho-compatible market parameters, events, runtime and ownership. Exact byte-for-byte reproducibility against a pinned upstream build remains outstanding. Empty EIP-1967 implementation, admin and beacon slots on the core, IRM and both vaults are evidence against that proxy pattern. Other potential upgrade mechanisms remain unverified. [Kinlend source and deployment record](https://github.com/kinlendfi/kinlend/tree/bd6148907fd6d1f2b96e8978c2e98e3061046dc6) · [Morpho deployment directory](https://docs.morpho.org/developers/contracts/addresses/)
+
+At Elysium block 14,825,990 (2026-12-02 03:36:44 WIB), the lending core was `0x8410eD2fCec62F4B314B15697F9c5e5524763A10` (15,582 runtime bytes). The enabled Adaptive Curve IRM was `0x6f462fdda7037Fa5467b205A2ffa0B359fC89C64` (2,282 runtime bytes). The core owner had no runtime code and also served as owner and curator of both listed MetaMorpho vaults. Their guardians were zero and their timelocks were one day. The core fee recipient was zero at the snapshot. Morpho Blue’s published owner privileges include enabling IRMs and LLTVs and setting market fees and fee recipient. The deployed core’s observed parameters and fee states are in the evidence file. [Kinlend deployment record](https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/deployments/99901.json) · [Morpho Blue upstream](https://github.com/morpho-org/morpho-blue)
+
+| Collateral | Market ID | Supplied USDC | Borrowed USDC | Available cash bound USDC | Utilization | Indicative supply APR |
+|---|---|---:|---:|---:|---:|---:|
+| WHYPE | `0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f` | 1,378.037071 | 50 | 1,328.037071 | 3.62% | 0.03% |
+| kHYPE | `0x4bb7df1e48b6fe486059c262f7640866945d2357bc1e07515158e24be0771f97` | 100.000009 | 50.000009 | 50 | 50.00% | 1.15% |
+| KNTQ | `0xec255cc59bebc329dde7645046a10ce3c69767bee3bd1b93fb3218ad9b778dd6` | 0 | 0 | 0 | Unavailable | Unavailable |
+
+The collector independently derived 12 market IDs from ABI-encoded loan asset, collateral, oracle, IRM and LLTV. Liquid USDC above is bounded by the smaller of market accounting availability and core USDC balance. It can change through competing withdrawals. APR is the live IRM borrow-rate observation annualized without compounding, times utilization and net of the on-chain market fee. It excludes gas, losses, and external incentive claims. From the deployment record’s start at block 13,772,683 through the snapshot, 40 accrual events booked 9 USDC base units, all in kHYPE. No liquidation or realized bad-debt events appeared in that range. Future impairment can still occur if the collateral cannot be liquidated for enough USDC. [Pinned RPC evidence](../deployments/kinlend-evidence.json)
+
+The WHYPE oracle uses one 1,800-second Aero pool TWAP. kHYPE uses its WHYPE leg chained through the same Aero WHYPE/USDC pool. The custom oracle source reads pool observations without an independent feed, heartbeat check, or oracle-level minimum-harmonic-liquidity check. The website claims permissionless liquidations and describes a separate relayer path for tokenized stocks. Upstream Morpho audit history does not cover Kinlend’s custom deployment and dependencies, and Kinlend’s own repository says its oracles, liquidator and leverage router were unaudited. This phase found no deployment-specific audit. A fork test exercises the deployed accrual transition with elapsed time on fork state. Supply allocation remains disabled. [Kinlend oracle source](https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/src/KinlendTwapOracle.sol) · [Kinlend security disclosure](https://github.com/kinlendfi/kinlend#security)
+
+## DEX survey
+
+At block 14,828,219 (2026-12-02 03:40:31 WIB), the collector enumerated all 94 Uniswap V2 pairs. The six largest canonical-USDC pairs had under 0.13 USDC each. In the 6,000-block activity window, the four largest had zero swap events. Reserve-based quotations are theoretical V2 constant-product estimates including the standard fee. No pool cleared the depth screen.
+
+Uniswap V3 WHYPE/USDC at fee tier 500 emitted 133 swaps over the same window. Official QuoterV2 returned roughly 1.4504 WHYPE for 100 USDC and 5.7660 WHYPE for 1,000 USDC. Relative to the 1 USDC quote normalized per unit, output was lower by 42 and 6,042 basis points respectively. The larger quotation crossed one initialized tick and can reflect exhausted liquidity and a partial fill. The 1% pool returned the same tiny output from quote sizes of 1 and 1,000 USDC. The other two pools had zero current in-range liquidity and unavailable quotes. Fork tests exercised NFT ownership, rejected an unauthorized transfer, collected and closed a real position. Independent price, round-trip depth over a proposed strategy range, range risk, and a review of net fees versus gas and impermanent loss remain gating items. [Uniswap V3 deployments](https://developers.uniswap.org/docs/protocols/v3/deployments/v3-elysium-deployments)
+
+| Venue | Confirmed observation | Outstanding |
+|---|---|---|
+| Aero | The Kinlend WHYPE/USDC leg held 340,852.133305 USDC and about 6,486.75 WHYPE. The sampled fee field was 1,167 per million and the 30-minute observation read succeeded. | Executable depth across ticks, independent pricing, fee and reward attribution, and unwind tests. Pool token balances leave executable size undetermined. |
+| RamsesX | MONTRA/WHYPE had nonzero active liquidity, token balances and a 30-minute observation. The sampled fee field was 13,204 per million. | Collateral quality, multi-leg exit depth, reward eligibility and withdrawal permissions. |
+| Uniswap V4 | Canonical manager had a HYPE/USDC pool with hook `0x98e560081FE827BB718160a0fe5530E87331E0C4` and nonzero in-range liquidity. | Hook security, fees and recoverable exit amounts. The hook is excluded from allocation. |
+| Nest | Published WHYPE/USDC pool ID returned active liquidity through canonical V4 StateView. The published hook returned runtime code. | Hook implementation, rewards, position access controls and executable depth. |
+
+Sampled fees and activity are not an estimate of allocator income. Net economics remain unavailable without a reviewed entry and exit path, earned fees or rewards, credible impermanent-loss estimates, reward liquidation pricing, and per-position gas. [DEX RPC evidence](../deployments/dex-evidence.json) · [Nest pool identity](https://docs.marketlab.sh/providers-execution/nest) · [Uniswap V4 contracts](https://developers.uniswap.org/docs/protocols/v4/deployments)
+
+## Reproduce
+
+Use `ELYSIUM_READ_RPC` to select a verified RPC and `EVIDENCE_BLOCK` to pin the input. Run `node contracts/script/kinlend-evidence.mjs` or `node contracts/script/dex-evidence.mjs` to print the evidence. A deliberate `--write-evidence` refreshes the corresponding committed snapshot. The frontend and API label the sampled block and leave allocation disabled.

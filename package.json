@@ -15,11 +15,13 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "contracts:build": "forge build",
-    "contracts:test": "forge test --no-match-path contracts/test/ElysiumFork.t.sol",
+    "contracts:test": "forge test --no-match-path \"contracts/test/*Fork.t.sol\"",
     "abi:export": "node contracts/script/export-abi.mjs",
     "local:deploy": "node contracts/script/local.mjs",
     "network:verify": "node contracts/script/verify-network.mjs",
-    "executor:dry": "node executor/src/local.mjs"
+    "executor:dry": "node executor/src/local.mjs",
+    "testnet:prepare": "node contracts/script/prepare-testnet.mjs",
+    "security:history": "node scripts/scan-public-history.mjs"
   },
   "devDependencies": {
     "@openzeppelin/contracts": "5.6.1",

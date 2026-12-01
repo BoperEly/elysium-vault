@@ -65,6 +65,16 @@ contract ERC4626AdapterTest {
         require(adapter.positionUnits(FIRST) == 100 ether);
     }
 
+    function testPartialRedemptionDebitsOnlyCallerShares() external {
+        vm.prank(FIRST);
+        adapter.exitPartial(40 ether, 40 ether, block.timestamp);
+        require(adapter.positionUnits(FIRST) == 60 ether && adapter.positionUnits(SECOND) == 200 ether);
+        require(token.balanceOf(FIRST) == 40 ether);
+        vm.expectRevert(ERC4626Adapter.InvalidPosition.selector);
+        vm.prank(FIRST);
+        adapter.exitPartial(60 ether, 1, block.timestamp);
+    }
+
     function _enter(address vault, uint256 amount) private {
         vm.prank(vault);
         token.approve(address(adapter), amount);
