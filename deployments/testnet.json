@@ -1,0 +1,9 @@
+{
+  "mode": "testnet",
+  "chainId": 99801,
+  "rpcUrl": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "explorerUrl": "https://elysium.kinetiq.xyz/testnet-explorer",
+  "factory": null,
+  "depositsEnabled": false,
+  "strategiesEnabled": false
+}

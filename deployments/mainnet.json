@@ -1,0 +1,17 @@
+{
+  "mode": "mainnet",
+  "chainId": 99901,
+  "name": "Kinetiq Elysium Mainnet",
+  "rpcUrl": "https://rpc.elysium.kinetiq.xyz",
+  "explorerUrl": "https://elysium.kinetiq.xyz",
+  "factory": null,
+  "assetRegistry": null,
+  "strategyRegistry": null,
+  "depositsEnabled": false,
+  "strategiesEnabled": false,
+  "native": {"name": "HYPE", "symbol": "HYPE", "decimals": 18},
+  "assets": [
+    {"symbol": "USDC", "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", "decimals": 6},
+    {"symbol": "WHYPE", "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81", "decimals": 18}
+  ]
+}

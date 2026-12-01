@@ -1,0 +1,27 @@
+{
+  "name": "@elysium/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@elysium/config": "workspace:*",
+    "@elysium/sdk": "workspace:*",
+    "@elysium/shared": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.11.3",
+    "viem": "2.58.8",
+    "wagmi": "3.7.12"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.0"
+  }
+}

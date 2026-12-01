@@ -1,0 +1,38 @@
+{
+  "name": "elysium-vault",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24.0.0 <27"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @elysium/web dev",
+    "build": "pnpm --filter @elysium/web build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "contracts:build": "forge build",
+    "contracts:test": "forge test --no-match-path contracts/test/ElysiumFork.t.sol",
+    "abi:export": "node contracts/script/export-abi.mjs",
+    "local:deploy": "node contracts/script/local.mjs",
+    "network:verify": "node contracts/script/verify-network.mjs",
+    "executor:dry": "node executor/src/local.mjs"
+  },
+  "devDependencies": {
+    "@openzeppelin/contracts": "5.6.1",
+    "@playwright/test": "1.65.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.12.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.2",
+    "jsdom": "29.0.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "viem": "2.58.8",
+    "vitest": "5.1.2"
+  }
+}

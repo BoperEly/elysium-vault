@@ -1,0 +1,17 @@
+{
+  "name": "@elysium/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@elysium/config": "workspace:*",
+    "@elysium/shared": "workspace:*",
+    "@elysium/executor": "workspace:*",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}

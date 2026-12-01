@@ -1,0 +1,10 @@
+{
+  "name": "@elysium/sdk",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "viem": "2.58.8",
+    "@elysium/config": "workspace:*"
+  }
+}

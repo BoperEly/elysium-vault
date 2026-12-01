@@ -1,0 +1,16 @@
+/.codex/
+/node_modules/
+**/node_modules/
+**/dist/
+/out/
+/cache/
+/.pnpm-store/
+**/.wrangler/
+.env
+.env.*
+!.env.example
+/deployments/local.json
+/apps/web/public/local.json
+/playwright-report/
+/test-results/
+/.tools/
