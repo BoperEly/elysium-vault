@@ -8,7 +8,7 @@ import { App, mode } from './App';
 import { testnetChain } from './release';
 import './style.css';
 
-const publicChain = publicElysiumChain(import.meta.env.VITE_ELYSIUM_RPC);
+const publicChain = publicElysiumChain(import.meta.env.VITE_ELYSIUM_RPC || undefined);
 const activeChain = mode==='testnet' && testnetChain ? testnetChain :
   import.meta.env.DEV && mode==='local' ? appChain(true) : publicChain;
 const config = createConfig({

@@ -21,8 +21,10 @@ interface Database {
 export interface Env extends DiscoveryEnv {
   RPC_URL?: string;
   RPC_FALLBACK?: string;
+  RPC_RESERVE?: string;
   BETA_ORIGIN?: string;
   LOCAL_ORIGINS?: string;
+  RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   DB?: Database;
   INDEX_FACTORY?: string;
   INDEX_START?: string;
@@ -62,7 +64,8 @@ function indexConfig(env: Env) {
 }
 
 async function chain(env: Env) {
-  const urls = [...new Set([env.RPC_URL || mainnet.rpcUrl, env.RPC_FALLBACK].filter((url): url is string => Boolean(url)))];
+  const urls = [...new Set([env.RPC_URL || mainnet.rpcUrl, env.RPC_FALLBACK, env.RPC_RESERVE]
+    .filter((url): url is string => Boolean(url)))];
   for (const [provider,url] of urls.entries()) {
     const rpc = createPublicClient({ transport: http(url, { timeout: 6000, retryCount: 0 }) });
     try {
@@ -138,8 +141,10 @@ export async function updateIndex(env: Env, rpc: Client, tip: bigint) {
 }
 
 export async function handle(request: Request, env: Env) {
-  if (!rateAllowed(request.headers.get('CF-Connecting-IP') ?? 'direct')) return json({ error: 'Rate limit exceeded' }, 429);
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const client = request.headers.get('CF-Connecting-IP') ?? 'direct';
+  const withinLimit = env.RATE_LIMITER ? (await env.RATE_LIMITER.limit({ key:client })).success : rateAllowed(client);
+  if (!withinLimit) return json({ error: 'Rate limit exceeded' }, 429);
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === '/health') return json({ status: 'ok', indexConfigured: Boolean(indexConfig(env)), mode: 'read-only' });
@@ -216,8 +221,19 @@ export default {
     return response;
   },
   async scheduled(event: {scheduledTime?:number}, env: Env) {
-    const { latest, rpc } = await chain(env);
     const now=event.scheduledTime ?? Date.now();
+    const writeHeartbeat = async (details: { block: string | null; index: string; discovery: string }) => {
+      const payload = { ...disabledStrategies(0), ...details };
+      if (env.DB) await env.DB.prepare("INSERT INTO heartbeat VALUES ('strategy',?,?) ON CONFLICT(key) DO UPDATE SET checked_at=excluded.checked_at,payload=excluded.payload")
+        .bind(new Date().toISOString(), JSON.stringify(payload)).run();
+      console.log(JSON.stringify({ event: 'executor_heartbeat', ...payload }));
+    };
+    const tip = await chain(env).catch(() => null);
+    if (!tip) {
+      await writeHeartbeat({block:null,index:'unavailable',discovery:'RPC unavailable'});
+      return;
+    }
+    const { latest, rpc } = tip;
     let discovery: string = 'disabled';
     if (env.DB) {
       const venue=scheduledVenue(now);
@@ -241,9 +257,6 @@ export default {
       }
     }
     const mode = await updateIndex(env, rpc, latest.number!);
-    const payload = { ...disabledStrategies(0), block: String(latest.number), index: mode, discovery };
-    if (env.DB) await env.DB.prepare("INSERT INTO heartbeat VALUES ('strategy',?,?) ON CONFLICT(key) DO UPDATE SET checked_at=excluded.checked_at,payload=excluded.payload")
-      .bind(new Date().toISOString(), JSON.stringify(payload)).run();
-    console.log(JSON.stringify({ event: 'executor_heartbeat', ...payload }));
+    await writeHeartbeat({block:String(latest.number),index:mode,discovery});
   },
 };

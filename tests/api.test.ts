@@ -21,6 +21,15 @@ it('allows the configured beta origin and protects every browser response', asyn
   expect((await worker.fetch(new Request(endpoint), env)).status).toBe(200);
 });
 
+it('returns a retry window when the edge limiter closes a client bucket', async () => {
+  const limit = vi.fn(async () => ({ success:false }));
+  const request = new Request('https://api.workers.dev/health', { headers:{ 'CF-Connecting-IP':'192.0.2.1' } });
+  const response = await worker.fetch(request, { RATE_LIMITER:{ limit } });
+  expect(limit).toHaveBeenCalledWith({ key:'192.0.2.1' });
+  expect(response.status).toBe(429);
+  expect(response.headers.get('Retry-After')).toBe('60');
+});
+
 const request = (path: string, method = 'GET') => new Request('https://worker.invalid' + path, { method });
 it('provides health and verified protocol statuses in read-only mode', async () => {
   expect(await (await handle(request('/health'), {})).json()).toEqual({ status: 'ok', indexConfigured: false, mode: 'read-only' });

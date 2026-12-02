@@ -17,6 +17,7 @@ export const mode = import.meta.env.DEV
 export const localMode = mode === 'local';
 const testnetMode=import.meta.env.VITE_PUBLIC_BETA !== '1' && mode==='testnet';
 const betaMode=mode==='beta';
+const hostedBeta = betaMode && import.meta.env.VITE_PUBLIC_BETA === '1';
 const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
@@ -122,9 +123,9 @@ export function App() {
     },
   });
   const network = useQuery({
-    queryKey: ['network', chainId], enabled: Boolean(rpc), refetchInterval: 15000,
+    queryKey: ['network', chainId], enabled: hostedBeta || Boolean(rpc), refetchInterval: 15000,
     queryFn: async () => {
-      if (betaMode && import.meta.env.VITE_PUBLIC_BETA === '1') {
+      if (hostedBeta) {
         const endpoint = new URL('/network', import.meta.env.VITE_DISCOVERY_API);
         const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
         if (!response.ok) throw Error('Elysium network status is unavailable.');

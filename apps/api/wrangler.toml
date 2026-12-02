@@ -8,8 +8,9 @@ preview_urls = false
 crons = ["* * * * *"]
 
 [vars]
-RPC_URL = "https://rpc.elysium.kinetiq.xyz"
+RPC_URL = "https://elysium-rpc.publicnode.com"
 RPC_FALLBACK = "https://elysium.drpc.org"
+RPC_RESERVE = "https://rpc.elysium.kinetiq.xyz"
 BETA_ORIGIN = "https://elysium-vault-5r9.pages.dev"
 
 [[d1_databases]]
@@ -17,3 +18,11 @@ binding = "DB"
 database_name = "elysium-vault-beta"
 database_id = "e98cab1e-d579-474f-9e47-a508f566189c"
 migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "99901"
+
+[ratelimits.simple]
+limit = 60
+period = 60
