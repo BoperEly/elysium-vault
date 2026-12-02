@@ -243,6 +243,30 @@ export const strategyRegistryAbi = [
   },
   {
     "type": "function",
+    "name": "matches",
+    "inputs": [
+      {
+        "name": "adapter",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "asset",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "reviewer",
     "inputs": [],
     "outputs": [
@@ -1143,7 +1167,17 @@ export const personalVaultAbi = [
   },
   {
     "type": "error",
+    "name": "ChainRestricted",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "DepositsPaused",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InsufficientFeeLiquidity",
     "inputs": []
   },
   {

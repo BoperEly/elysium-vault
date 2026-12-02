@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createPublicClient, encodeDeployData, getAddress, http, parseAbi, parseUnits, zeroAddress } from 'viem';
+import { createPublicClient, encodeDeployData, getAddress, http, keccak256, parseAbi, parseUnits, zeroAddress } from 'viem';
 
 const cfg = JSON.parse(await readFile(new URL('../../deployments/testnet.json', import.meta.url)));
 const client = createPublicClient({ transport: http(cfg.rpcUrl,{timeout:12000,retryCount:1}) });
@@ -11,10 +11,20 @@ const urls = await Promise.all([cfg.explorerUrl, cfg.faucetUrl].map(async url =>
     return { url, status:response.status };
   } catch { return {url,status:null}; }
 }));
-const base = { chainId:cfg.chainId, gasCurrency:'test HYPE', block:String(block.number), urls, broadcast:false, creationEnabled:false };
-const [guardianArg, wrappedArg, stableArg, assetRegistryArg, strategyRegistryArg] = process.argv.slice(2);
+const requested = process.argv.slice(2);
+const creationEnabled = requested.includes('--enable-testnet-creation');
+const base = { chainId:cfg.chainId, gasCurrency:'test HYPE', block:String(block.number), urls, broadcast:false, creationEnabled };
+const [guardianArg, wrappedArg, stableArg, assetRegistryArg, strategyRegistryArg] = requested.filter(x=>x!=='--enable-testnet-creation');
 if (!guardianArg && !wrappedArg && !stableArg) {
-  console.log(JSON.stringify({...base,assetStatus:'public guardian and source-verified test ERC-20 addresses required for calldata'},null,2));
+  if (creationEnabled || assetRegistryArg || strategyRegistryArg) throw Error('Supply verified testnet assets and guardian for the constructor stage');
+  const assets = await Promise.all(cfg.assets.map(async asset=>{
+    const address=getAddress(asset.address);
+    const code=await client.getCode({address,blockNumber:block.number});
+    const decimals=await client.readContract({address,abi:parseAbi(['function decimals() view returns (uint8)']),functionName:'decimals',blockNumber:block.number});
+    if (!code || keccak256(code)!==asset.runtimeHash || decimals!==asset.decimals) throw Error('Unexpected testnet asset runtime or decimals');
+    return {symbol:asset.symbol,address,decimals,runtimeHash:asset.runtimeHash};
+  }));
+  console.log(JSON.stringify({...base,assets,assetStatus:'verified on testnet; public guardian required for unsigned calldata'},null,2));
 } else {
   if (!guardianArg || !wrappedArg || !stableArg) throw Error('Supply guardian, test WHYPE and test USDC public addresses together');
   const [guardian,wrapped,stable] = [guardianArg,wrappedArg,stableArg].map(address=>getAddress(address));
@@ -26,7 +36,10 @@ if (!guardianArg && !wrappedArg && !stableArg) {
   for (const [address,expected] of [[wrapped,18],[stable,6]]) {
     const bytecode = await client.getCode({address,blockNumber:block.number});
     const decimals = await client.readContract({address,abi:erc20,functionName:'decimals',blockNumber:block.number});
-    if (!bytecode || bytecode==='0x' || decimals!==expected) throw Error('Unexpected test asset '+address);
+    const reference=cfg.assets.find(asset=>asset.address.toLowerCase()===address.toLowerCase());
+    if (!reference || !bytecode || keccak256(bytecode)!==reference.runtimeHash || decimals!==expected) {
+      throw Error('Unexpected test asset '+address);
+    }
   }
   await client.simulateContract({address:wrapped,abi:erc20,functionName:'deposit',account:guardian,value:0n,blockNumber:block.number});
   const artifact = async name => JSON.parse(await readFile(new URL(`../../out/${name}.sol/${name}.json`,import.meta.url)));
@@ -53,7 +66,7 @@ if (!guardianArg && !wrappedArg && !stableArg) {
        stableCap!==parseUnits('1000',6) || strategyGuardian!==guardian || reviewer!==zeroAddress) {
       throw Error('Testnet registry state does not match the prepared configuration');
     }
-    factory = await encode('VaultFactory',[assetRegistry,strategyRegistry,false]);
+    factory = await encode('VaultFactory',[assetRegistry,strategyRegistry,creationEnabled]);
   }
   console.log(JSON.stringify({...base,note:'Verify test token and registry deployment provenance separately.',
     from:guardian, testAssets:{wrapped,stable}, unsignedData:{assets,strategies,factory}},null,2));

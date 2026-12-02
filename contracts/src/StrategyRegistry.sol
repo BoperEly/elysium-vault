@@ -43,8 +43,12 @@ contract StrategyRegistry {
     }
 
     function enabled(address adapter, address asset) external view returns (bool) {
+        return approvals[adapter].enabled && matches(adapter, asset);
+    }
+
+    function matches(address adapter, address asset) public view returns (bool) {
         Approval memory approval = approvals[adapter];
-        return approval.enabled && approval.asset == asset && approval.codeHash == adapter.codehash;
+        return approval.asset != address(0) && approval.asset == asset && approval.codeHash == adapter.codehash;
     }
 
     event AdapterApproved(address indexed adapter, address indexed asset, bytes32 codeHash);

@@ -27,6 +27,8 @@ contract PersonalVault is ReentrancyGuard {
     error StrategyUnavailable();
     error InvalidSettlement();
     error NativeTransferFailed();
+    error ChainRestricted();
+    error InsufficientFeeLiquidity();
 
     address public immutable owner;
     IERC20 public immutable asset;
@@ -55,6 +57,11 @@ contract PersonalVault is ReentrancyGuard {
         address feeRecipient_,
         uint16 feeBps_
     ) {
+        if (
+            block.chainid == 99901 || (block.chainid == 99801 && (feeBps_ != 0 || strategies_.reviewer() != address(0)))
+        ) {
+            revert ChainRestricted();
+        }
         if (owner_ == address(0) || assets_.cap(asset_) == 0 || feeBps_ > 1_000) {
             revert InvalidAmount();
         }
@@ -86,14 +93,20 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function _availableIdleAssets() private view returns (uint256) {
-        uint256 reserved = feeClaimable + Math.mulDiv(pendingFeeBase, feeBps, 10_000, Math.Rounding.Ceil);
-        return idleAssets() - reserved;
+        uint256 reserved = feeClaimable + _pendingFeeReserve();
+        uint256 idle = idleAssets();
+        return idle > reserved ? idle - reserved : 0;
+    }
+
+    function _pendingFeeReserve() private view returns (uint256) {
+        return Math.mulDiv(pendingFeeBase, feeBps, 10_000, Math.Rounding.Ceil);
     }
 
     function claimFees() external nonReentrant {
         if (msg.sender != feeRecipient) revert Unauthorized();
         uint256 amount = feeClaimable;
         if (amount == 0) revert InvalidAmount();
+        if (idleAssets() < amount + _pendingFeeReserve()) revert InsufficientFeeLiquidity();
         feeClaimable = 0;
         _payToken(feeRecipient, amount);
         emit FeesClaimed(amount);
@@ -159,6 +172,7 @@ contract PersonalVault is ReentrancyGuard {
 
     function allocate(uint256 amount, uint256 minimumUnits, uint256 deadline) external nonReentrant {
         if (msg.sender != owner && msg.sender != executor) revert Unauthorized();
+        if (block.chainid == 99901 || block.chainid == 99801) revert ChainRestricted();
         if (assets.paused()) revert DepositsPaused();
         address adapter = approvedAdapter;
         if (activeAdapter != address(0) || !strategies.enabled(adapter, address(asset))) revert StrategyUnavailable();
@@ -230,8 +244,7 @@ contract PersonalVault is ReentrancyGuard {
     function _exitAdapter(uint256 deadline) private view returns (address adapter) {
         adapter = activeAdapter;
         if (adapter == address(0)) revert StrategyUnavailable();
-        (address reviewedAsset, bytes32 reviewedCodeHash,) = strategies.approvals(adapter);
-        if (reviewedAsset != address(asset) || adapter.codehash != reviewedCodeHash) revert StrategyUnavailable();
+        if (!strategies.matches(adapter, address(asset))) revert StrategyUnavailable();
         RiskManager.validateDeadline(deadline);
     }
 
@@ -265,6 +278,7 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function _checkDeposit(uint256 idle, uint256 amount) private view {
+        if (block.chainid == 99901) revert ChainRestricted();
         if (assets.paused()) revert DepositsPaused();
         if (amount == 0 || idle + positionCost + amount > assets.cap(address(asset))) revert InvalidAmount();
     }

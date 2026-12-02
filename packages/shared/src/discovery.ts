@@ -1,0 +1,91 @@
+export type Eligibility =
+  | 'Eligible for further review'
+  | 'Insufficient liquidity'
+  | 'Unsafe pricing'
+  | 'Unverified security'
+  | 'Negative expected net return'
+  | 'Unavailable';
+
+export interface Opportunity {
+  id: string;
+  venue: string;
+  market: string;
+  chainId: 99901;
+  block: string;
+  blockHash: string;
+  timestamp: number;
+  fromBlock: string;
+  contract: string;
+  source: string;
+  kind: 'lending' | 'liquidity';
+  supplied: string | null;
+  borrowed: string | null;
+  withdrawable: string | null;
+  utilizationBps: number | null;
+  tokenBalances: { token: string; amount: string }[] | null;
+  activeLiquidity: string | null;
+  swaps: number | null;
+  volume: string | null;
+  fill: { input: string; output: string; slippageBps: number; gasUnits: string | null } | null;
+  sampledSupplyAprBps: number | null;
+  accruedInterest: string | null;
+  realizedBadDebt: string | null;
+  oracleReadable: boolean | null;
+  marketOraclePrice: string | null;
+  independentPricing: boolean;
+  securityReviewed: boolean;
+  owner: string | null;
+  liquidationRisk: string;
+  gasPriceWei: string | null;
+  unavailableReason: string | null;
+}
+
+export interface DiscoveryPolicy {
+  allocation: bigint;
+  withdrawalBufferBps: number;
+  maxUtilizationBps: number;
+  maxSlippageBps: number;
+  horizonDays: number;
+  maximumAgeSeconds: number;
+  executionCost: bigint | null;
+}
+
+export const defaultDiscoveryPolicy: DiscoveryPolicy = {
+  allocation: 100_000_000n,
+  withdrawalBufferBps: 20_000,
+  maxUtilizationBps: 8_000,
+  maxSlippageBps: 50,
+  horizonDays: 30,
+  maximumAgeSeconds: 1200,
+  executionCost: null,
+};
+
+export function classifyOpportunity(row: Opportunity, policy: DiscoveryPolicy, now: number) {
+  const reasons: string[] = [];
+  const unavailable = row.unavailableReason || now < row.timestamp || now - row.timestamp > policy.maximumAgeSeconds;
+  if (unavailable) reasons.push(row.unavailableReason || 'Evidence is stale or dated in the future.');
+  const neededCash = (policy.allocation * BigInt(policy.withdrawalBufferBps) + 9999n) / 10000n;
+  const availableDepth = row.withdrawable;
+  const thin = (availableDepth !== null && BigInt(availableDepth) < neededCash) ||
+    (row.utilizationBps !== null && row.utilizationBps > policy.maxUtilizationBps) ||
+    (row.kind === 'liquidity' && row.fill !== null &&
+      (BigInt(row.fill.input) < policy.allocation || row.fill.slippageBps > policy.maxSlippageBps));
+  if (thin) reasons.push('Observed cash, utilization or execution depth fails the allocation policy.');
+  if (availableDepth === null) reasons.push('Executable liquidity has not been established.');
+  const unsafe = !row.independentPricing || row.oracleReadable === false;
+  if (unsafe) reasons.push('A fresh independent price has not been qualified.');
+  if (!row.securityReviewed) reasons.push('Deployment-specific independent security review is outstanding.');
+  const gross = row.sampledSupplyAprBps === null ? null :
+    policy.allocation * BigInt(row.sampledSupplyAprBps) * BigInt(policy.horizonDays) / 3_650_000n;
+  const net = unsafe || gross === null || policy.executionCost === null ? null : gross - policy.executionCost;
+  if (net === null) reasons.push('Net return is unavailable without qualified pricing, a rate and execution cost.');
+  if (net !== null && net <= 0n) reasons.push('Expected return does not cover configured execution costs.');
+  const status: Eligibility = unavailable ? 'Unavailable'
+    : thin ? 'Insufficient liquidity'
+    : unsafe ? 'Unsafe pricing'
+    : !row.securityReviewed ? 'Unverified security'
+    : availableDepth === null || net === null ? 'Unavailable'
+    : net <= 0n ? 'Negative expected net return'
+    : 'Eligible for further review';
+  return { status, reasons, expectedNetUSDC: net?.toString() ?? null, productionEnabled:false as const };
+}

@@ -86,3 +86,22 @@ The Phase 2 baseline was run at d5d7e55. The current scan ran on the same compil
 | timestamp | Low | `contracts/src/adapters/ERC4626Adapter.sol#L37-L57` | Deadline comparison only. The timestamp is not a rate, oracle price, random value or revenue source. |
 
 Phase 2 fixed extra ERC-20 debits on deposit, withdrawal and fee claim, checked the wrapped-token debit on native exits, and added proportional partial settlement and a reserve for potential fees until final close. The regressions check atomic failure, loss carry, illiquidity, owner-only settlement and paused withdrawals. No deployment-specific token, adapter or oracle audit has been completed. Independent review remains a production gate.
+
+## Phase 3 dispositions
+
+The 15-to-20 increase in Phase 2 came from diagnostics on partial settlement, exact wrapped-token debit and the corresponding ABI. Slither added two high `reentrancy-balance` results for partial exit and native withdrawal, one medium `reentrancy-no-eth` result for partial exit, one low `reentrancy-benign` result for partial exit, and one informational `missing-inheritance` result. The Phase 2 tables describe every item in that review.
+
+Phase 3 dropped the vault’s medium `unused-return` diagnostic with an explicit registry check that validates the adapter’s recorded asset and runtime identity for owner exits. Disabling an adapter still blocks new allocations. The fee insolvency fix reports zero owner-withdrawable idle when liquid assets fail to cover reserves. Fee claims revert atomically unless the idle balance covers both the claim and the open position’s reserve. Partial exits release proportional basis using integer division, and complete exit assigns remaining rounding to final settlement. Regression tests cover an additional deposit while the position is open, profitable partial exit followed by a loss, reserve insolvency, an impaired adapter, and guardian and reviewer permission boundaries.
+
+| Remaining detector | Scanner severity | Vault | Adapter | Disposition |
+|---|---|---:|---:|---|
+| `reentrancy-balance` | High | 5 | 4 | Vault allocation, claim, full exit, partial exit and unwrap measure asset changes. Adapter entry and redemption each check both assets and shares. Mutating entry points and sensitive valuation reads are guarded. Verified token and adapter behavior remain dependencies. |
+| `incorrect-equality` | Medium | 1 | 0 | The zero-amount comparison rejects an empty withdrawal. The availability bound compares actual liquid assets to the reserve. |
+| `reentrancy-no-eth` | Medium | 3 | 1 | Vault allocation and both exit paths and adapter entry update storage after their external read or settlement. Guarded reads reject callbacks. Raw getters can reveal intermediate state during callbacks and cannot serve as price inputs. |
+| `missing-zero-check` | Low | 2 | 0 | Setting executor to zero revokes privileges. A zero registry reviewer closes strategy admission. |
+| `reentrancy-benign` | Low | 5 | 0 | Vault deposit, allocation, claim and both exits update accounting after settlement. Guarded settlement reverts atomically on mismatches. |
+| `timestamp` | Low | 1 | 2 | Vault risk manager and adapter entry/redemption use timestamps for transaction deadlines. |
+| `low-level-calls` | Informational | 1 | 0 | Native withdrawal sends to the immutable owner after exact debit and credit checks and requires call success. |
+| `missing-inheritance` | Informational | 1 | 0 | The vault’s owner-only partial settlement and the adapter’s caller-scoped redemption have distinct responsibilities despite a shared method signature. |
+
+Vault results total 19 and adapter results total 7 with Slither 0.11.6 and Solidity 0.8.30. The scans retain all applicable detectors with the existing imported-dependency path filter. This review is AI-assisted development work. Deployment-specific audits, an independent pricing source and liquidity stress tests remain release gates.

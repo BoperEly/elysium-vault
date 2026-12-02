@@ -12,6 +12,7 @@ import {RiskManager} from "../src/RiskManager.sol";
 import {IStrategyAdapter} from "../src/interfaces/IStrategyAdapter.sol";
 
 interface Vm {
+    function chainId(uint256 id) external;
     function prank(address) external;
     function expectRevert(bytes4) external;
     function deal(address, uint256) external;
@@ -25,6 +26,10 @@ contract TestAsset is ERC20 {
 
     function mint(address recipient, uint256 amount) external {
         _mint(recipient, amount);
+    }
+
+    function loseLiquidity(address holder, uint256 amount) external {
+        _burn(holder, amount);
     }
 
     function setTaxed(bool v) external {
@@ -145,6 +150,67 @@ contract VaultTest {
         token.approve(address(vault), type(uint256).max);
     }
 
+    function testReleaseChainGuardsAndFeeFreeTestnet() external {
+        _deposit(100 ether);
+        _enable();
+        vm.chainId(99901);
+        VaultFactory blocked = new VaultFactory(assets, registry, true);
+        require(!blocked.creationEnabled());
+        vm.expectRevert(VaultFactory.VaultUnavailable.selector);
+        blocked.createVault(address(token));
+        vm.expectRevert(PersonalVault.ChainRestricted.selector);
+        new PersonalVault(OWNER, address(token), assets, registry, address(0), 0);
+        vm.expectRevert(PersonalVault.ChainRestricted.selector);
+        vm.prank(OWNER);
+        vault.deposit(1 ether);
+        vm.expectRevert(PersonalVault.ChainRestricted.selector);
+        vm.prank(BOT);
+        vault.allocate(20 ether, 20 ether, block.timestamp);
+        vm.chainId(99801);
+        vm.expectRevert(PersonalVault.ChainRestricted.selector);
+        vm.prank(BOT);
+        vault.allocate(20 ether, 20 ether, block.timestamp);
+        VaultFactory blockedRehearsal = new VaultFactory(assets, registry, true);
+        require(!blockedRehearsal.creationEnabled());
+        StrategyRegistry testnetRegistry = new StrategyRegistry(address(this), address(0));
+        VaultFactory rehearsal = new VaultFactory(assets, testnetRegistry, true);
+        vm.expectRevert(VaultFactory.VaultUnavailable.selector);
+        vm.prank(OWNER);
+        rehearsal.createVaultWithFee(address(token), TREASURY, 1000);
+        vm.prank(OWNER);
+        PersonalVault testnetVault = PersonalVault(payable(rehearsal.createVault(address(token))));
+        require(testnetVault.feeBps() == 0 && testnetVault.owner() == OWNER);
+    }
+
+    function testFeeReserveInsolvencyReportsZeroAndBlocksFeeDrain() external {
+        _deposit(100 ether);
+        _enable();
+        _roundTrip(20 ether, 15_000);
+        require(vault.feeClaimable() == 1 ether);
+        token.loseLiquidity(address(vault), vault.idleAssets() - 0.5 ether);
+        require(vault.availableIdleAssets() == 0);
+        vm.expectRevert(PersonalVault.InsufficientFeeLiquidity.selector);
+        vm.prank(TREASURY);
+        vault.claimFees();
+        require(vault.feeClaimable() == 1 ether && vault.idleAssets() == 0.5 ether);
+    }
+
+    function testNewDepositDuringPositionDoesNotChangeItsBasis() external {
+        _deposit(100 ether);
+        _enable();
+        vm.prank(BOT);
+        vault.allocate(20 ether, 20 ether, block.timestamp);
+        adapter.setExit(12_000, false);
+        _deposit(40 ether);
+        vm.prank(OWNER);
+        vault.exitPartial(10 ether, 12 ether, block.timestamp);
+        require(vault.deposited() == 140 ether && vault.positionCost() == 10 ether && vault.realizedPnl() == 2 ether);
+        adapter.setExit(8_000, false);
+        vm.prank(OWNER);
+        vault.exit(8 ether, block.timestamp);
+        require(vault.realizedPnl() == 0 && vault.feeAccrued() == 0 && vault.availableIdleAssets() == 140 ether);
+    }
+
     function testIsolationPauseAndPartialWithdrawal() external {
         _deposit(100 ether);
         address strangerVault = factory.createVault(address(token));
@@ -184,6 +250,36 @@ contract VaultTest {
         vm.expectRevert(PersonalVault.Unauthorized.selector);
         vm.prank(BOT);
         vault.allocate(1, 1, block.timestamp);
+    }
+
+    function testGuardianAndReviewerCannotControlOwnerFunds() external {
+        address reviewer = address(0xC0DE);
+        StrategyRegistry separated = new StrategyRegistry(address(this), reviewer);
+        VaultFactory separateFactory = new VaultFactory(assets, separated, true);
+        vm.prank(OWNER);
+        PersonalVault personal = PersonalVault(payable(separateFactory.createVault(address(token))));
+        vm.prank(OWNER);
+        token.approve(address(personal), 10 ether);
+        vm.prank(OWNER);
+        personal.deposit(10 ether);
+
+        vm.expectRevert(StrategyRegistry.Forbidden.selector);
+        separated.approve(address(adapter), address(token), address(adapter).codehash);
+        vm.prank(reviewer);
+        separated.approve(address(adapter), address(token), address(adapter).codehash);
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(reviewer);
+        personal.approveAdapter(address(adapter));
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        personal.setExecutor(address(this));
+
+        assets.setPaused(true);
+        separated.disable(address(adapter));
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        personal.withdrawAll(false);
+        vm.prank(OWNER);
+        personal.withdrawAll(false);
+        require(personal.idleAssets() == 0 && personal.withdrawn() == 10 ether);
     }
 
     function testIlliquidityAndDisabledAdapterStillAllowIdleWithdrawal() external {

@@ -15,3 +15,22 @@ Reviewed the Quiver contracts repository at `18003713e960dada31c15de7535a56ec9ec
 ## Phase 2
 
 Kinlend market identity, rates, liquidity, ownership, realized accrual and DEX depth observations are recorded with on-chain provenance. No production candidate passed this phase’s release gates. [Phase 2 market evidence](PHASE2_MARKETS.md)
+
+## Phase 3 live monitoring
+
+The validation used the official chain 99901 RPC at block **14,962,238**, hash `0x6fbf1c4f49556eabf0fea153266f2cd0000865d71d41270a6dcb0f91369241a3`. It read 21 observations across nine venues and rechecked the block hash after collection. The event window was blocks **14,960,238–14,962,238** inclusive. The rotating Worker retains recent snapshots. Its event windows can overlap or leave gaps and do not constitute a full trading or liquidation history. [Official network settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md)
+
+| Venue | Evidence and disposition |
+|---|---|
+| Kinlend | Twelve canonical-USDC lending markets were sampled. WHYPE had 1,378.037071 supplied, 50 borrowed and 1,328.037071 USDC cash by the accounting and token balance bound. Its indicative supply APR was 0.03%. kHYPE had 120.000430 supplied, 70.000430 borrowed, 50 USDC cash and a 1.45% indicative supply APR. WHYPE and MONTRA failed independent pricing. The other ten markets fell below the liquidity policy. |
+| Uniswap V2 | The canonical USDC/WHYPE pair returned a reserve-based 100 USDC quote of roughly 0.000000001 WHYPE. Its relative output deviation rounded to 100%. |
+| Uniswap V3 | The canonical 0.05% pool quoted 1.464132 WHYPE for 100 USDC. Output per unit fell 0.42% versus the 1 USDC quote. The quoter reported 100,543 simulated gas units. The quote and its pool observation cannot qualify independent pricing or the withdrawal route. |
+| Uniswap V4 | The sampled HYPE/USDC pool returned 7,980,372,500,118 raw in-range liquidity. The window contained zero swaps. Hook review and executable depth are outstanding. |
+| Nest | The USDC/WHYPE sample returned 593,705,975,099,467,008 raw in-range liquidity and 21 swaps representing 3,906.558141 USDC in the sampled window. Entry and redemption economics remain unqualified. |
+| RamsesX and Aero | One RamsesX and two Aero sample pools returned nonzero raw in-range liquidity and readable pool observations. Volume, full swap depth, redemption and independent pricing remain unqualified for these samples. |
+| Synthra | The documented V3.1 factory resolved canonical USDC/WHYPE pool `0xf217Cd783065d315e2D35baa7494b9BeF3B8888A` at 0.05%. The 100 USDC quote returned 1.299675 WHYPE with a 7.65% output deviation and 105,582 estimated gas units. It failed the depth policy. |
+| Quotient | The documented hook, manager and StateView matched observed runtime fingerprints. The native HYPE/USDC pool returned initialized state. Maker inventory, live fills and LP redemption remain unqualified. The strategy is unavailable. |
+
+Synthra’s factory and quoter fingerprints and Quotient’s manager, hook and lens fingerprints were first recorded at block 14,961,073. The same exploration verified Helios V3 factory code, but its `getPool` returned zero for USDC against the Helios wrapper at the four probed tiers. Helios remains a research candidate beyond this sampled pair. [Synthra deployments](https://docs.synthra.org/docs/contract-addresses#elysium-mainnet-99901) · [Quotient contracts](https://quotienthl.com/docs) · [Helios deployments](https://heliosliq.app/docs)
+
+The Kinlend core’s on-chain owner is `0xbaC9F3F4231Ee60699c80807375E8adfa043b465`. The earlier runtime and storage review found an externally owned administrator and no EIP-1967 proxy wiring at the sampled block. The administrator can change ownership and market fees and enable interest rate models and LLTV parameters. The protocol uses pool-based TWAPs and permissionless liquidations. Those observations establish the oracle read path and liquidation design. An independent collateral price, manipulation bounds, keeper and execution depth under stress, and an independent review of the deployed custom contracts remain outstanding. The latest 2,001-block sample recorded zero borrow-interest accrual and realized bad debt, and does not establish liquidation resilience. [Kinlend design](https://kinlend.org/) · [Prior market and administrative evidence](PHASE2_MARKETS.md)

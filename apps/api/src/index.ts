@@ -3,6 +3,8 @@ import { mainnet } from '@elysium/config';
 import { disabledStrategies } from '@elysium/executor';
 import kinlend from '../../../deployments/kinlend-evidence.json';
 import protocols from '../../../deployments/protocols.json';
+import { collectVenue, discoveryPolicy, presentDiscovery, scheduledVenue, venues, type DiscoveryEnv } from './discovery';
+import type { Opportunity } from '../../../packages/shared/src/discovery';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -16,7 +18,7 @@ interface Database {
   batch(statements: Statement[]): Promise<unknown[]>;
 }
 
-export interface Env {
+export interface Env extends DiscoveryEnv {
   RPC_URL?: string;
   RPC_FALLBACK?: string;
   DB?: Database;
@@ -31,6 +33,7 @@ const activity = [
 ];
 const limiter = new Map<string, { expires: number; remaining: number }>();
 const maximumRate = 60;
+const historyRetentionSeconds = 7 * 24 * 60 * 60;
 const json = (data: unknown, status = 200, ttl = 0) => Response.json(data, {
   status, headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': ttl ? 'public, max-age=' + ttl : 'no-store' },
 });
@@ -73,6 +76,7 @@ async function chain(env: Env) {
 }
 
 type Client = Awaited<ReturnType<typeof chain>>['rpc'];
+const networkCache = new WeakMap<Env, { expires:number; value:{chainId:number;block:string;timestamp:number;status:string} }>();
 
 export async function updateIndex(env: Env, rpc: Client, tip: bigint) {
   const config = indexConfig(env);
@@ -127,14 +131,35 @@ export async function updateIndex(env: Env, rpc: Client, tip: bigint) {
 export async function handle(request: Request, env: Env) {
   if (!rateAllowed(request.headers.get('CF-Connecting-IP') ?? 'direct')) return json({ error: 'Rate limit exceeded' }, 429);
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
   if (path === '/health') return json({ status: 'ok', indexConfigured: Boolean(indexConfig(env)), mode: 'read-only' });
   if (path === '/markets/kinlend') return json(kinlend, 200, 300);
   if (path === '/protocols') return json({ protocols }, 200, 300);
+  if (path === '/discovery') {
+    const snapshots=env.DB ? await env.DB.prepare('SELECT payload FROM discovery_observations ORDER BY venue').all<{payload:string}>() : {results:[]};
+    const rows=snapshots.results.flatMap(row=>JSON.parse(row.payload) as Opportunity[]);
+    return json({...presentDiscovery(rows,discoveryPolicy(env),Math.floor(Date.now()/1000)), monitoringConfigured:Boolean(env.DB)},200,30);
+  }
+  if (path === '/discovery/history') {
+    const venue = venues.find(candidate => candidate === url.searchParams.get('venue'));
+    if (!venue) return json({ error: 'Unknown discovery venue' }, 400);
+    const cutoff = Math.floor(Date.now() / 1000) - historyRetentionSeconds;
+    const snapshots = env.DB ? await env.DB.prepare(`SELECT block,block_hash,observed_at,payload FROM discovery_history
+      WHERE venue=? AND observed_at>=? ORDER BY observed_at DESC,block DESC LIMIT 12`).bind(venue, cutoff)
+      .all<{block:number;block_hash:string;observed_at:number;payload:string}>() : {results:[]};
+    const samples = snapshots.results.map(row => ({ block:String(row.block), blockHash:row.block_hash,
+      observedAt:row.observed_at, observations:JSON.parse(row.payload) as Opportunity[] }));
+    return json({ venue, samples, monitoringConfigured:Boolean(env.DB) }, 200, 60);
+  }
   if (path === '/network') {
     try {
+      const cached=networkCache.get(env);
+      if (cached && cached.expires>Date.now()) return json(cached.value,200,5);
       const { latest } = await chain(env);
-      return json({ chainId: mainnet.chainId, block: String(latest.number), timestamp: Number(latest.timestamp), status: 'connected' }, 200, 5);
+      const value={ chainId: mainnet.chainId, block: String(latest.number), timestamp: Number(latest.timestamp), status: 'connected' };
+      networkCache.set(env,{expires:Date.now()+5000,value});
+      return json(value,200,5);
     } catch {
       return json({ chainId: mainnet.chainId, status: 'unavailable' }, 503);
     }
@@ -166,10 +191,33 @@ export default {
       return json({ error: 'Read service unavailable' }, 503);
     }
   },
-  async scheduled(_event: unknown, env: Env) {
+  async scheduled(event: {scheduledTime?:number}, env: Env) {
     const { latest, rpc } = await chain(env);
+    const now=event.scheduledTime ?? Date.now();
+    let discovery: string = 'disabled';
+    if (env.DB) {
+      const venue=scheduledVenue(now);
+      try {
+        if (latest.number===null || !latest.hash) throw Error('Unsealed RPC block');
+        const rows=await collectVenue(venue,rpc,{number:latest.number,hash:latest.hash,timestamp:latest.timestamp},discoveryPolicy(env));
+        if (!rows.length || (await rpc.getBlock({blockNumber:latest.number})).hash!==latest.hash) throw Error('Missing or changed evidence');
+        const write = env.DB.prepare(`INSERT INTO discovery_observations VALUES (?,?,?,?,?,'elysium-rpc',?)
+          ON CONFLICT(venue) DO UPDATE SET block=excluded.block,block_hash=excluded.block_hash,observed_at=excluded.observed_at,
+            recorded_at=excluded.recorded_at,payload=excluded.payload
+          WHERE excluded.block>=discovery_observations.block AND excluded.recorded_at>discovery_observations.recorded_at`)
+          .bind(venue,Number(latest.number),latest.hash,Number(latest.timestamp),now,JSON.stringify(rows));
+        const history = env.DB.prepare(`INSERT OR IGNORE INTO discovery_history (venue,block,block_hash,observed_at,payload)
+          SELECT venue,block,block_hash,observed_at,payload FROM discovery_observations WHERE venue=? AND recorded_at=?`).bind(venue, now);
+        const prune = env.DB.prepare('DELETE FROM discovery_history WHERE venue=? AND observed_at<?')
+          .bind(venue, Math.floor(now / 1000) - historyRetentionSeconds);
+        await env.DB.batch([write, history, prune]);
+        discovery=venue+': observed';
+      } catch {
+        discovery=venue+': unavailable';
+      }
+    }
     const mode = await updateIndex(env, rpc, latest.number!);
-    const payload = { ...disabledStrategies(0), block: String(latest.number), index: mode };
+    const payload = { ...disabledStrategies(0), block: String(latest.number), index: mode, discovery };
     if (env.DB) await env.DB.prepare("INSERT INTO heartbeat VALUES ('strategy',?,?) ON CONFLICT(key) DO UPDATE SET checked_at=excluded.checked_at,payload=excluded.payload")
       .bind(new Date().toISOString(), JSON.stringify(payload)).run();
     console.log(JSON.stringify({ event: 'executor_heartbeat', ...payload }));

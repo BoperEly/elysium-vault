@@ -6,5 +6,22 @@
   "factory": null,
   "depositsEnabled": false,
   "strategiesEnabled": false,
-  "faucetUrl": "https://elysium.kinetiq.xyz/testnet-faucet"
+  "faucetUrl": "https://elysium.kinetiq.xyz/testnet-faucet",
+  "approvedDeployment": null,
+  "assets": [
+    {
+      "symbol": "USDC",
+      "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+      "decimals": 6,
+      "runtimeHash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+      "block": 33235362
+    },
+    {
+      "symbol": "WHYPE",
+      "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+      "decimals": 18,
+      "runtimeHash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+      "block": 33235528
+    }
+  ]
 }

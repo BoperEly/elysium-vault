@@ -32,7 +32,7 @@ it('rejects a stale primary and accepts a fresh fallback only on Elysium', async
   try {
     expect((await handle(request('/network'),env)).status).toBe(200);
     vi.stubGlobal('fetch',makeRpc(3600,'0x1'));
-    expect((await handle(request('/network'),env)).status).toBe(503);
+    expect((await handle(request('/network'),{...env})).status).toBe(503);
   } finally { vi.unstubAllGlobals(); }
 });
 

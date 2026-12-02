@@ -16,7 +16,8 @@ contract VaultFactory {
     constructor(AssetRegistry assets_, StrategyRegistry strategies_, bool creationEnabled_) {
         assets = assets_;
         strategies = strategies_;
-        creationEnabled = creationEnabled_;
+        creationEnabled = creationEnabled_ && block.chainid != 99901
+            && (block.chainid != 99801 || strategies_.reviewer() == address(0));
     }
 
     function createVault(address asset) external returns (address) {
@@ -24,12 +25,15 @@ contract VaultFactory {
     }
 
     function createVaultWithFee(address asset, address recipient, uint16 feeBps) external returns (address) {
-        if (recipient == address(0) || feeBps == 0) revert VaultUnavailable();
+        if (recipient == address(0) || feeBps == 0 || block.chainid == 99801) revert VaultUnavailable();
         return _create(asset, recipient, feeBps);
     }
 
     function _create(address asset, address recipient, uint16 feeBps) private returns (address vault) {
-        if (!creationEnabled || assets.paused() || assets.cap(asset) == 0 || vaultOf[msg.sender][asset] != address(0)) {
+        if (
+            !creationEnabled || block.chainid == 99901 || assets.paused() || assets.cap(asset) == 0
+                || vaultOf[msg.sender][asset] != address(0)
+        ) {
             revert VaultUnavailable();
         }
         vault = address(new PersonalVault(msg.sender, asset, assets, strategies, recipient, feeBps));

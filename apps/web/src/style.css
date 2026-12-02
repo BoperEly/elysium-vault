@@ -19,3 +19,5 @@ main{min-width:0;width:100%;max-width:1500px;padding:38px 46px 24px;margin:0 aut
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 
 .lending-market{margin:14px 0}.lending-market .history{margin:13px 0}.lending-market code{font-size:.8em;color:var(--muted)}
+
+.release-labels{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.release-labels span{font-size:.82rem;border:1px solid #496253;border-radius:5px;padding:6px 9px;color:#c9ead9}.discovery{margin-top:16px}.discovery-venues{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;list-style:none;padding:0}.discovery-venues li,.discovery-item{padding:10px;border:1px solid #33473c;border-radius:7px}.discovery-venues span{display:block;color:var(--muted);font-size:.85rem}.discovery-item{margin-top:10px}.discovery-item summary{cursor:pointer;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.discovery-item dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-wrap:anywhere}.discovery-item dd{margin:0}.discovery-item dt{color:var(--muted)}

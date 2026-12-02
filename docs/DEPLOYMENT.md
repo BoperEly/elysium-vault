@@ -8,11 +8,11 @@ Build with Foundry and run the loopback Anvil commands in the README. Use chain 
 
 Use a Cloudflare Pages Free project with Node 24.17.0 and pnpm 11.25.0. Build using `pnpm install --frozen-lockfile && pnpm build` from the repository root and set the output directory to `apps/web/dist`. Leave `VITE_MODE` unset when hosting. The application uses public RPC directly for its read-only network view.
 
-The optional Worker uses `apps/api/wrangler.toml`. Create a D1 database on the free plan when indexing is needed, enter its real identifier under a `DB` binding, then apply migrations with Wrangler from `apps/api`. Set `INDEX_FACTORY` and `INDEX_START` only after a reviewed factory is deployed and its creation block is recorded. Configure a verified alternative endpoint via `RPC_FALLBACK` when available. Current deployments have no automatic publishing step.
+Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` binding. Set the public Pages build variable `VITE_DISCOVERY_API` to the HTTPS `workers.dev` origin after the hosted API passes its health checks. Leave `INDEX_FACTORY` and `INDEX_START` unset for the beta. A configured public RPC fallback must match chain ID and tip freshness. Current deployments have no automatic publishing step.
 
 ## Mainnet and testnet
 
-`node contracts/script/prepare-mainnet.mjs` is read-only. The manifest intentionally carries no deployed factory address. An eventual deployment requires official network revalidation, independent security review, verified chain-guarded bytecode, owner approval of guardian/caps/fees, and a current HYPE gas estimate plus explicit broadcast authorization. Testnet RPC was verified independently and has no configured wallet transaction path in this application.
+`node contracts/script/prepare-mainnet.mjs` is read-only. The mainnet manifest has no deployed vault factory and the Phase 3 contracts enforce a mainnet creation, deposit and allocation lock. A production release needs separately reviewed artifacts and explicit authorization. Build the separate testnet interface with `VITE_MODE=testnet`. Its signing actions need a verified factory and registry deployment on chain 99801.
 
 ## Direct withdrawal
 
@@ -26,14 +26,22 @@ From `apps/api`, use these commands with the dedicated emulator configuration.
 
 ```powershell
 pnpm.cmd exec wrangler d1 migrations apply elysium-vault-local --local --config wrangler.local.toml
-pnpm.cmd exec wrangler dev --config wrangler.local.toml --port 8788
+pnpm.cmd exec wrangler dev --config wrangler.local.toml --port 8788 --test-scheduled
 ```
 
 The fixture database ID belongs only to that local configuration. Trigger the local cron endpoint and read `/executor` to verify heartbeat persistence. In an approved free Cloudflare account, create a D1 database, insert its issued binding ID in the production Worker configuration as `DB`, apply migrations to the named remote database, then deploy the read-only Worker. Keep `INDEX_FACTORY` and `INDEX_START` unset until a reviewed deployment exists. Set `RPC_FALLBACK` only after verifying chain identity and freshness. Keep Cron configured for monitoring. Pages may be connected to the repository after the public push is approved. The deploy workflow requires owner Cloudflare authentication. No hosted resource has been provisioned.
 
+### Owner setup after public deployment approval
+
+1. Sign in to a Cloudflare account on the Free plan and activate its included `workers.dev` subdomain in the dashboard. From `apps/api`, run `pnpm exec wrangler login` and approve OAuth in your browser. Run `pnpm exec wrangler whoami` and verify the account before provisioning. [Wrangler authentication](https://developers.cloudflare.com/workers/wrangler/commands/#login) · [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+2. From `apps/api`, run `pnpm exec wrangler d1 create elysium-vault-beta`. Use the emitted database name and ID in a `[[d1_databases]]` entry with `binding = "DB"` and `migrations_dir = "migrations"` in `wrangler.toml`. Run `pnpm exec wrangler d1 migrations apply elysium-vault-beta --remote` and `pnpm exec wrangler deploy`. Wait for scheduled samples and verify `/health`, `/network`, `/discovery`, `/discovery/history?venue=Kinlend`, and `/executor` on the issued URL. [D1 commands](https://developers.cloudflare.com/d1/wrangler-commands/)
+3. Create a Pages Free project, authorize repository access after the public push, and select the approved production branch. Use the root build command and output path above. Set `NODE_VERSION=24.17.0`, `PNPM_VERSION=11.25.0`, and `VITE_DISCOVERY_API` to the Worker URL. Leave `VITE_MODE` unset. Use the assigned `pages.dev` subdomain. Check the Network, Strategies and Security pages and verify the release labels before sharing the public URL. [Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+
 ## Testnet preparation
 
-Explicitly verify Elysium testnet ID 99801 and test HYPE. Run `pnpm testnet:prepare` for a read-only check. Pass a public guardian and independently sourced test WHYPE and USDC addresses to the script to encode unsigned registry constructors. The script guards chain identity, rejects the known mainnet asset addresses, verifies runtime and decimals, and simulates a zero-value wrap. Token provenance requires separate review and the proposed factory is creation-disabled. Use the resulting registry addresses and `false` in the factory constructor only after the owner approves a testnet deployment. The official faucet and explorer links returned HTTP 429 from the terminal. The owner can open the faucet normally for disposable test HYPE. No Elysium testnet deployment was verified for Kinlend or the supported mainnet DEX candidates. [Kinetiq testnet settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md) · [Testnet faucet](https://elysium.kinetiq.xyz/testnet-faucet)
+Run `pnpm testnet:prepare` to check chain 99801, test HYPE, and the documented test WHYPE and USDC. The official faucet and explorer returned HTTP 429 from the terminal. [Kinetiq testnet settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md) · [Testnet explorer](https://elysium.kinetiq.xyz/testnet-explorer) · [Testnet faucet](https://elysium.kinetiq.xyz/testnet-faucet)
+
+After compiling with the project’s Solidity settings, run `node contracts/script/prepare-testnet.mjs <public-guardian> <test-WHYPE> <test-USDC>` for unsigned registry calldata. The script checks the chain, token fingerprints and decimals and simulates a zero-value wrap. After separately authorized registry deployments, add `<asset-registry> <strategy-registry> --enable-testnet-creation` to the same command to validate their settings and produce unsigned factory calldata for a fee-free rehearsal. Deployments require separate owner approval. The application’s `deployments/testnet.json` accepts the approved chain ID, block, three deployed addresses and their verified runtime hashes. Update that manifest and rebuild in testnet mode only after those values are recorded. Testnet allocations are disabled. The fork rehearses idle recovery with the real testnet wrapper runtime, and local adapter fixtures exercise simulated exits.
 
 ## Disposable executor verification
 

@@ -10,7 +10,7 @@
 - [ ] Verify a durable oracle, executable depth and unwind policy, then implement and independently review V2/V3 strategy adapters. Keep all allocation disabled meanwhile.
 - [ ] Independently review the vault contracts, privileged roles and external dependencies. Set production caps only with owner approval.
 - [ ] Provision and exercise a Cloudflare D1 binding, confirm index capacity in the deployment environment and run hosted CI.
-- [ ] Qualify documented testnet assets before considering a testnet deployment.
+- [x] Verify the documented test WHYPE and USDC runtime fingerprints and decimals before preparing unsigned constructors.
 - [ ] Design and test signer authorization, durable execution journal, nonce handling, confirmations and reorg recovery before enabling live automation.
 
 ## Phase 2
@@ -25,3 +25,15 @@
 - [ ] Independently verify a safe market, pricing and an economically realistic unwind before adding a production strategy.
 - [ ] Owner review of public publishing license and explicit public push approval.
 - [ ] Owner Cloudflare authentication and separate hosted testnet or production deployment approval.
+
+## Phase 3
+
+- [x] Add read-only RPC sampling and allocation screening for Kinlend, Uniswap V2/V3/V4, Nest, RamsesX, Aero, Synthra and Quotient.
+- [x] Persist current evidence and recent history using scheduled Worker reads and local D1 migrations.
+- [x] Review all Phase 2 Slither findings, address fee reserve insolvency, and preserve owner exits after adapter disable.
+- [x] Enforce on-chain mainnet creation, deposit and allocation restrictions and fee-free testnet operation with allocations disabled.
+- [x] Prepare the read-only beta, risk and market views, and separate testnet build.
+- [x] Rehearse testnet vault creation, native deposit and withdrawal, executor authorization and revocation, and paused recovery on the 99801 fork.
+- [ ] Authorize the public source push and Cloudflare Free setup before publishing the beta.
+- [ ] Authorize testnet transactions, record the actual registry and factory runtimes, and verify the wallet flow on the hosted testnet deployment.
+- [ ] Qualify independent pricing, liquidation and unwind behavior, execution economics and an independent deployment-specific security review before any later production proposal.

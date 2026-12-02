@@ -7,6 +7,7 @@ import {VaultFactory} from "../src/VaultFactory.sol";
 import {PersonalVault} from "../src/PersonalVault.sol";
 
 interface ForkVm {
+    function chainId(uint256 id) external;
     function prank(address caller) external;
     function deal(address, uint256) external;
 }
@@ -108,6 +109,12 @@ interface ForkV3Positions is V3Manager {
 
 contract ElysiumForkTest {
     ForkVm private constant vm = ForkVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    function setUp() external {
+        require(block.chainid == 99901 || block.chainid == 31337);
+        // Exercise vault state only under the local chain guard while retaining fork storage.
+        vm.chainId(31337);
+    }
     address private constant WHYPE = 0xbA876237B0F021A6c6D852d6c26E107997cC5E81;
     address private constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
     address private constant UNIV2 = 0xBbBcC62853a5fA27b93d6Bab3E6F7ce841E25Df2;

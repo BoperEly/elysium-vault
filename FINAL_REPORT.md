@@ -1,4 +1,47 @@
-# Elysium Vault Phase 2 report
+# Elysium Vault Phase 3 report
+
+Verified on December 2, 2026. Phase 3 continues from local commit `5228c9a772c325e3adc7a4a78d796eed6fd02efa`. Run `git rev-parse HEAD` in this repository for the Phase 3 commit SHA.
+
+## Discovery and Kinlend
+
+**PASS.** Live JSON-RPC on Elysium Mainnet 99901 returned 21 market or pool observations at block **14,962,238** across Kinlend, Uniswap V2/V3/V4, Nest, RamsesX, Aero, Synthra and Quotient. The block hash was rechecked after collection. Twelve observations screened as **Insufficient liquidity**, eight as **Unsafe pricing**, and one as **Unavailable**. No observation qualified for further review or produced a verified net return. [Per-venue evidence and research gaps](docs/ECOSYSTEM_RESEARCH.md)
+
+- Kinlend WHYPE had a 1,328.037071 USDC cash bound and a 0.03% indicative supply APR. kHYPE had 50 USDC of cash against the 200 USDC policy requirement and a 1.45% indicative supply APR. The core owner, readable market prices and event window were verified. An independent collateral price, manipulation resistance, liquidation stress capacity and a deployment-specific audit remain outstanding.
+- Uniswap V3 quoted 1.464132 WHYPE for 100 USDC with a 0.42% relative output deviation and 100,543 estimated gas units. Synthra quoted 1.299675 WHYPE with a 7.65% relative deviation for the same size. Nest recorded 21 swaps representing 3,906.558141 USDC in the window. Quotient has an initialized pool and still lacks qualified maker inventory and redemption evidence. A quoted swap, pool cash or raw liquidity cannot establish realizable strategy returns.
+- The configurable defaults screen a 100 USDC allocation, a 200% withdrawal liquidity buffer, 80% maximum utilization, 0.50% maximum quoted output deviation, a 30-day horizon and a 20-minute freshness limit. The Worker rotates one venue per minute and retains seven days of observations. The rolling windows can overlap or leave gaps. Historical APR samples and booked borrow interest measure different quantities. The net return stays unavailable until independently qualified pricing, rate and execution-cost inputs exist.
+
+## Contract security and regressions
+
+**PASS for the local security changes.** The vault handled fee reserve insolvency without underflow or paying an uncovered fee. An explicit registry check preserves owner exits from a disabled adapter when its asset and runtime match. The mainnet factory cannot create vaults. The vault independently blocks mainnet construction, deposits and allocations. Testnet contracts enforce fee-free creation and block allocation. [Finding-by-finding triage](docs/SECURITY_REVIEW.md)
+
+Slither 0.11.6 reported **20 → 19 vault findings** and **7 → 7 adapter findings**. The Phase 2 increase from 15 to 20 came from diagnostics around partial exit, native withdrawal reconciliation and the partial-exit method signature. The Phase 3 fix removed the medium `unused-return` diagnostic without detector suppressions. Scanner reports retain 5 high findings for the vault and 4 for the adapter on guarded balance-delta code. An independent security audit remains outstanding.
+
+| Check | Result |
+|---|---|
+| Foundry local | 19 passed. 2,048 fuzz cases and 65,536 invariant calls with zero invariant reverts. Includes fee reserve insolvency, partial and complete settlement, compromised roles, callback rejection, exact-transfer accounting and release guards. |
+| Mainnet fork | 4 passed at block 14,790,533 for canonical asset recovery and V2/V3 primitives. The separate Kinlend accrual check passed at block 14,825,990. |
+| Testnet fork | 1 passed at block 33,235,528 using verified test asset runtimes and fee-free vault creation, native deposits and withdrawals, executor authorization and revocation, and paused idle recovery. |
+| TypeScript, ESLint and Vitest | Type checking and lint passed. 20 normal Vitest tests passed. The separate live-RPC test passed with all nine venues. |
+| Playwright | 4 passed in Edge, covering the compiled beta and testnet gate, mobile navigation, and the existing injected-wallet deposit, withdrawal, executor and recovery flows against Anvil. |
+| Builds | Separate beta and testnet builds succeeded. Vite emitted the existing dependency warning for the externalized `node:worker_threads` module in `ox`. |
+| Worker and D1 | Local migrations, `/health`, `/network`, `/discovery`, `/discovery/history` and `/executor` passed. A scheduled read persisted Uniswap V2 at block 14,962,828 and the history endpoint returned the sample. |
+| Disposable executor | Loopback Anvil verified durable idempotency, same-nonce replacement, confirmations and orphan recovery. |
+
+## Public beta and Cloudflare
+
+**PASS for local preview. BLOCKED for a hosted release pending owner approval and Cloudflare authentication.** The compiled beta shows the three release labels, protocol and market evidence, risk disclosures and the source repository link. Public wallet connectors are disabled, and the compiled site does not serve a local deployment manifest. The GitHub remote has no published project branch in this session. The source and hosted data become public only after an approved push and Cloudflare setup. [Local beta](http://127.0.0.1:5175/) · [Cloudflare owner setup](docs/DEPLOYMENT.md) · [Free-tier limits and monitoring](docs/OPERATING_COSTS.md)
+
+## Elysium Testnet
+
+**PASS for the chain-checked fork and unsigned registry preparation. BLOCKED for an end-to-end public testnet wallet flow.** The testnet RPC returned chain 99801 and the documentation identifies test HYPE as gas. Test USDC `0x7D29d8047B905000459c0E80c34a26CeedcB47b2` and test WHYPE `0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234` passed runtime and decimals checks. The official faucet and explorer returned HTTP 429. Unsigned constructors were generated for the two registries. Factory calldata requires those deployed registry addresses. The testnet build is gated on an independently verified, approved deployment manifest. The rehearsal used idle custody and recovery, with adapter behavior confined to local fixtures. [Testnet rehearsal build](http://127.0.0.1:5176/) · [Kinetiq network settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md)
+
+## Release decisions and owner actions
+
+- Approve public source publishing and the Cloudflare Free release separately. Authenticate the Cloudflare account, configure D1 and Cron, and use the assigned `pages.dev` and `workers.dev` URLs. Hosted quotas and sustained RPC availability still require an observation period. [Deployment runbook](docs/DEPLOYMENT.md)
+- For a hosted testnet rehearsal, authorize testnet deployment separately and record the actual registry and factory addresses, block and runtime hashes. Verify faucet access with a dedicated test wallet and validate the gated wallet flow against that deployment.
+- Production remains **BLOCKED** on independent pricing, sustainable executable depth, liquidation and withdrawal resilience, route-specific economics and independent review. Production deposits, live signing, performance fees and strategy allocations stayed disabled. No live transaction was broadcast, no real funds were spent, and no token was launched.
+
+## Historical Phase 2 report
 
 Phase 2 continues from local commit `d5d7e55e0c4613c7f3b8f1ba9500e74f655f9520`. The local vault is functional. The mainnet interface is read-only. No reviewed Elysium yield strategy cleared the production gates, so public deposits, strategy allocation, fees, and live signing remain disabled.
 
