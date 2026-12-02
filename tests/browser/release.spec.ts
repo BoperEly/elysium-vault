@@ -51,8 +51,7 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
   const loaded = await page.goto(origin + '/#overview');
   expect(loaded?.ok()).toBe(true);
   expect(loaded?.headers()['content-security-policy']).toContain('frame-ancestors');
-  await expect(page.locator('.side-status')).toContainText('RPC connected');
-  await expect(page.locator('.side-status')).toContainText(/Block [\d,]+/);
+  await expect(page.locator('.side-status')).toHaveCount(0);
   const health = await request.get(api + '/health', { headers: { Origin: origin! } });
   expect(health.status()).toBe(200);
   expect(health.headers()['access-control-allow-origin']).toBe(origin);
@@ -80,6 +79,7 @@ test('published build screens the selected allocation and explains historical ev
   test.skip(!origin, 'Provide the published redesign origin');
   await page.setViewportSize({ width:360,height:800 });
   await page.goto(origin + '/#markets');
+  await page.getByText('Screening filters',{exact:true}).click();
   await page.getByLabel('Compare allocation size').selectOption({label:'25 USDC'});
   await expect(page.getByText('Screening size: 25 USDC')).toBeVisible();
   await page.locator('.discovery-item').getByRole('button',{name:'WHYPE/USDC · Kinlend'}).click();

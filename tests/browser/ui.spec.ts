@@ -21,8 +21,8 @@ test('landing, dashboard and strategy states navigate on narrow screens', async 
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Your capital. Your control.'})).toBeVisible();
   await page.getByRole('link', { name: 'Open app' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Vault balances'})).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Earn', level:1 })).toBeVisible();
+  await expect(page.getByRole('region',{name:'Planned Mainnet vaults'})).toBeVisible();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('link', { name: 'Markets', exact: true }).click();
   await page.getByRole('link', { name: 'Strategy & risk' }).click();

@@ -3,7 +3,7 @@ import { TokenIcon } from './AssetIcons';
 
 export function VaultProducts({ showLink = false }: { showLink?: boolean }) {
   return <section className="vault-products" aria-label="Planned Mainnet vaults">
-    <div className="section-heading"><div><h2>Planned Mainnet vaults</h2>
+    <div className="section-heading"><div><h2>Planned vaults</h2>
       <p>Each vault holds a single asset and binds withdrawals to its owner.</p></div>
       {showLink && <a className="text-button" href="#explore">Compare vaults</a>}
     </div>

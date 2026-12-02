@@ -65,27 +65,26 @@ function MarketHistory({market}:{market:Opportunity}) {
         <p>Market-level observations. Borrow-interest windows can overlap.</p>
         {series.filter((row:{apr:number|null})=>row.apr!==null).length>=2&&<div className="market-history-chart" aria-label="Historical indicative market APR">
           <ResponsiveContainer width="100%" height={144}><LineChart data={series} margin={{left:0,right:16,top:8,bottom:0}}>
-            <XAxis dataKey="block" tick={{fontSize:11}} minTickGap={30}/><YAxis width={40} unit="%" tick={{fontSize:11}}/>
-            <Tooltip contentStyle={{background:'var(--surface)',border:'1px solid var(--border)'}} labelFormatter={block=>'Block '+block}/>
+            <XAxis dataKey="block" hide/><YAxis width={40} unit="%" tick={{fontSize:11}}/>
+            <Tooltip contentStyle={{background:'var(--surface)',border:'1px solid var(--border)'}} labelFormatter={()=>'Stored observation'}/>
             <Line dataKey="apr" name="Indicative APR (%)" stroke="var(--text)" strokeWidth={1.5} type="linear" connectNulls={false} isAnimationActive={false}/>
           </LineChart></ResponsiveContainer></div>}
         <ul className="market-history-list">{samples.map(({block,observedAt,observation}:Sample)=><li key={block}>
           <time dateTime={new Date(observedAt*1000).toISOString()}>{new Date(observedAt*1000).toLocaleString()}</time>
-          <span>Block {block} · APR {percent(observation.sampledSupplyAprBps)} · Cash {amount(observation.withdrawable)}</span>
+          <span>APR {percent(observation.sampledSupplyAprBps)} · Cash {amount(observation.withdrawable)}</span>
           <span>Borrow interest {amount(observation.accruedInterest)} · Bad debt {amount(observation.realizedBadDebt)}</span>
         </li>)}</ul></>)}
   </details>;
 }
 
-type SortKey='market'|'venue'|'cash'|'apr'|'age';
+type SortKey='market'|'cash'|'apr'|'age';
 const columns:{key:SortKey;label:string;style:string}[]=[
-  {key:'market',label:'Market',style:'market-name'},{key:'venue',label:'Protocol',style:'market-venue'},
+  {key:'market',label:'Market',style:'market-name'},
   {key:'cash',label:'Market liquidity',style:'market-cash'},{key:'apr',label:'Indicative APR',style:'market-rate'},
   {key:'age',label:'Observed',style:'market-age'},
 ];
 function sortValue(row:Opportunity,name:string,key:SortKey) {
   if (key==='market') return name;
-  if (key==='venue') return row.venue;
   if (key==='cash') return row.withdrawable===null?null:BigInt(row.withdrawable);
   if (key==='apr') return row.sampledSupplyAprBps;
   return row.timestamp;
@@ -113,14 +112,14 @@ function useRowMotion(key:string) {
   return body;
 }
 
-export function YieldDiscovery() {
+export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
   const id=useId();
   const [allocation,setAllocation]=useState('');
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [eligibility,setEligibility]=useState('');
   const [activeMarket,setActiveMarket]=useState<string>();
-  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>({key:'market',ascending:true});
+  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>({key:'cash',ascending:false});
   const feed=useQuery({queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30_000,staleTime:15_000,
     queryFn:async():Promise<Result>=>{
       const data=await readDiscovery('/discovery');
@@ -159,25 +158,28 @@ export function YieldDiscovery() {
   const detail=observations.find(row=>row.m.id===activeMarket);
 
   return <section className="discovery" aria-labelledby={id}>
-    <div className="section-heading market-intro"><div><h2 id={id} className="sr-only">External market discovery</h2>
+    <div className="section-heading market-intro"><div><h2 id={id} className={embedded?undefined:'sr-only'}>Markets</h2>
       <p>Observed liquidity and indicative rates from external protocols.</p></div><a className="text-button" href="#strategies">Strategy &amp; risk</a></div>
     {!api?<Empty title="Discovery endpoint unavailable"/>:feed.isPending?<Skeleton label="Loading market evidence…"/>:
       feed.isError?<Empty title="Live discovery is unavailable." error><button className="button secondary" onClick={()=>void feed.refetch()}>Retry discovery</button></Empty>:
       !observations.length?<Empty title="No verified market observations"/>:<>
         <div className="market-toolbar">
-          <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search markets" value={search} onChange={event=>setSearch(event.target.value)}/></label>
-          <select aria-label="Strategy category" value={category} onChange={event=>setCategory(event.target.value)}>
-            <option value="">All categories</option><option value="lending">Lending</option><option value="liquidity">Liquidity pools</option></select>
+          <div className="market-filters" role="group" aria-label="Strategy category">
+            {[['','All markets'],['lending','Lending'],['liquidity','Liquidity pools']].map(([value,label])=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}
+          </div>
+          <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search assets or venues" value={search} onChange={event=>setSearch(event.target.value)}/></label>
+        </div>
+        <details className="screening-controls"><summary>Screening filters</summary><div className="market-toolbar">
           <select aria-label="Eligibility filter" value={eligibility} onChange={event=>setEligibility(event.target.value)}>
             <option value="">All eligibility</option>{statuses.map(status=><option key={status}>{status}</option>)}</select>
           <select aria-label="Compare allocation size" value={allocation} onChange={event=>setAllocation(event.currentTarget.value)}>
             <option value="">Screening size · {amount(base.toString())}</option>
             {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=><option key={size} value={String(BigInt(size)*1_000_000n)}>{size} USDC</option>)}
           </select>
-        </div>
+        </div></details>
         {rows.length?<div className="table-frame"><table className="market-table"><thead><tr>
           {visibleColumns.map(({key,label,style})=><th key={key} className={style} scope="col" aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):undefined}>
-            <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'||key==='venue'})}>
+            <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'})}>
               {label}{sort.key===key&&(sort.ascending?<ArrowUp aria-hidden="true"/>:<ArrowDown aria-hidden="true"/>)}</button></th>)}
           <th scope="col" className="market-status">Eligibility</th></tr></thead>
           <tbody ref={tableBody}>{rows.map(({m,name,tokens,stale,status})=>{
@@ -186,10 +188,8 @@ export function YieldDiscovery() {
             return <tr className="discovery-item" key={m.id} data-market-id={m.id}>
               <th scope="row" className="market-name"><button type="button" className="market-link" onClick={()=>setActiveMarket(m.id)} aria-haspopup="dialog" aria-label={name+' · '+m.venue}>
                 <span><strong><MarketPair market={m} tokens={tokens}/></strong><small>{m.market.endsWith(' proprietary quotes')?'Proprietary quotes':kindLabel(m.kind)}</small>
-                  <span className="mobile-details"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span>
-                    {m.withdrawable!==null&&<Value>{amount(m.withdrawable)}</Value>}</span></span>
+                  {m.withdrawable!==null&&<span className="mobile-details"><Value>{amount(m.withdrawable)}</Value></span>}</span>
               </button></th>
-              <td className="market-venue"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span></td>
               {visibleColumns.some(c=>c.key==='cash')&&<td className="market-cash value"><EvidenceValue text={amount(m.withdrawable)}/></td>}
               {visibleColumns.some(c=>c.key==='apr')&&<td className="market-rate value"><EvidenceValue text={percent(m.sampledSupplyAprBps)}/></td>}
               <td className="market-age"><time title={observed.toLocaleString()} dateTime={observed.toISOString()}>{age}</time>{stale&&<span className="stale-label">Stale</span>}</td>
@@ -198,7 +198,7 @@ export function YieldDiscovery() {
             </tr>;
           })}</tbody></table></div>:<Empty title="No matching markets"><button className="button secondary" onClick={()=>{setSearch('');setCategory('');setEligibility('');}}>Clear filters</button></Empty>}
         <div className="market-footer"><span>{rows.length} of {observations.length} markets</span>
-          <span role="status">Screening size: {amount(selected.toString())}</span></div>
+          {allocation&&<span role="status">Screening size: {amount(selected.toString())}</span>}</div>
       </>}
     {Boolean(feed.data?.venues.length)&&<details className="venue-disclosure"><summary>Monitored protocols <span>{feed.data!.venues.length} venues</span></summary>
       <ul className="discovery-venues" aria-label="Discovery venue coverage">{feed.data!.venues.map(v=><li key={v.venue}>
@@ -228,7 +228,7 @@ function MarketDetails({m,name,tokens,screen,status,policy,onClose}:{m:Opportuni
         {tokens.length>0&&<MarketPair market={m} tokens={tokens}/>}</div>
       {m.market!==name&&<small>Feed label: {m.market}</small>}
       <p>Mainnet vault allocation is closed. These figures describe the external market.</p>
-      <p>{kindLabel(m.kind)} · Block <code>{m.block}</code><br/>{new Date(m.timestamp*1000).toLocaleString()}</p>
+      <p>{kindLabel(m.kind)} · Observed {new Date(m.timestamp*1000).toLocaleString()}</p>
       {source&&<a className="text-button" href={source} target="_blank" rel="noreferrer">Deployment and data source</a>}
     </div>
     <h3>Eligibility evidence</h3><p className="screen-outcome">Screening result <strong>{screen.status}</strong></p>
@@ -245,9 +245,8 @@ function MarketDetails({m,name,tokens,screen,status,policy,onClose}:{m:Opportuni
     </>}
       <dt>Required withdrawal liquidity</dt><dd>{amount(screen.requiredWithdrawalUSDC)}</dd>
       <dt>Estimated {policy.horizonDays}-day net return</dt><dd>{screen.expectedNetUSDC?.startsWith('-')?'-'+amount(screen.expectedNetUSDC.slice(1)):amount(screen.expectedNetUSDC)}</dd>
-      <dt>RPC gas quote at observation</dt><dd className="asset-inline detail-value"><TokenIcon chainId={m.chainId} address={null}/>{amount(m.gasPriceWei,18,'HYPE per gas')}</dd>
     </dl>
-    <p>{m.liquidationRisk} Events sampled from block {m.fromBlock}.</p>
+    <p>{m.liquidationRisk}</p>
     {m.kind==='lending'&&<MarketHistory market={m}/>}
   </Dialog>;
 }

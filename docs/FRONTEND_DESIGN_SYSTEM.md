@@ -1,6 +1,6 @@
 # Elysium Vault frontend review
 
-The light-only workspace uses locally bundled Inter, neutral surfaces, compact navigation, and exact financial values. Landing, Overview, and Explore Vaults introduce the planned USDC and HYPE vaults and the owner withdrawal model. External observations live in Markets, with market-level reasons in the detail drawer. Strategies explains why allocation remains closed and identifies the external venue for the USDC lending research. Security and Documentation describe the custody model and unaudited status.
+The standalone homepage introduces personal vaults and opens the app at Earn. Earn presents Mainnet availability, the planned USDC and HYPE products, and external market observations. Horizontal navigation links to Markets, My vaults, Activity, Security, and Documentation. Strategy details identify the external venue and explain why allocation remains closed. Security and Documentation describe custody and the unaudited status.
 
 ## Data source audit
 
@@ -22,9 +22,9 @@ The prior bundled Kinlend balances and rates were removed from the frontend. His
 
 ## Interface and motion
 
-Application text uses 13–14 px Inter, supporting labels use 12 px, and page titles use 28 px on desktop. Financial text uses tabular numerals. Primary actions use the black button token. Row eligibility uses neutral labels and the drawer explains the material risks. Market columns align comparable figures and move protocol, liquidity and freshness into the row on narrow screens.
+Body text uses Manrope and headlines use Newsreader. Both fonts are served locally under the SIL Open Font License. Primary actions use black. Market rows emphasize the assets, liquidity, indicative APR and eligibility. Provider names and source links are available in the risk drawer and monitored-venue disclosure. Narrow layouts place liquidity and observation age inside the remaining columns.
 
-The workspace animates route entry, mobile navigation, desktop sidebar width, dialog opening and real table reordering. Landing headings and actions enter in sequence. The source and availability sections reveal once as they enter view. Verified changes animate the new exact string without interpolating prices or balances. Reduced-motion preferences disable CSS animation and the table’s programmatic motion. Transaction confirmation, errors and warnings are set by the existing flow.
+The homepage uses an original vector vault iris animation. The workspace animates route entry, the mobile menu, dialogs, and real table reordering. Reduced-motion preferences show the finished artwork and disable CSS and table animations. Transaction confirmation, errors and warnings use the existing flow. The public wallet dialog explains availability. The injected connector remains available only in the existing supported development and testnet modes.
 
 ## Review locally
 
@@ -38,4 +38,4 @@ pnpm --filter @elysium/web dev --port 51939 --strictPort
 
 Set `REDESIGN_PREVIEW_URL` to that loopback URL and run `pnpm exec playwright test tests/browser/redesign.spec.ts`. Set `REDESIGN_SCREENSHOTS` to capture each route and dialog at 1920×1080, 1440×900, 1280×800, 768×1024 and 390×844. The compiled-beta check uses `REDESIGN_BUILD_URL` for a separately served public build and authentic Worker responses through a test-only loopback CORS adapter. The wallet checks require a separate `VITE_MODE=local` dev server and a disposable Anvil Mainnet fork.
 
-The preserved routes are Landing, Overview, My Vaults, Explore Vaults, Create Vault, Deposit & Withdraw, Markets, Strategies, Analytics, Activity, Security, Documentation, Settings and Emergency Withdrawal. Public navigation prioritizes Overview, Explore Vaults, My Vaults, Activity, Markets, and Documentation. The detailed strategy screen is reachable from Markets and Security. Direct access to unavailable controls resolves to explicit availability information.
+Earn is the default app entry from the homepage. The earlier bookmarked routes still resolve, including Overview, Explore Vaults, transaction routes, Strategies, Analytics and Settings. Direct access to unavailable controls resolves to explicit availability information.

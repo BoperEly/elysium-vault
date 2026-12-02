@@ -11,7 +11,7 @@ import { Landing } from './Landing';
 import { Dialog, Empty, Skeleton, Value } from './Ui';
 import { ProtocolIcon, TokenIcon } from './AssetIcons';
 import { VaultProducts } from './VaultProducts';
-import { NetworkStatus, pageTitle, Workspace } from './Workspace';
+import { pageTitle, Workspace } from './Workspace';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 
 export const mode = import.meta.env.DEV
@@ -67,6 +67,7 @@ export function App() {
       setMenu(false);
       setConnectOpen(false);
       setConfirm(null);
+      setConnectOpen(false);
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', listener);
@@ -341,19 +342,15 @@ export function App() {
   }
 
   const connector=connectors.find(item=>item.id!=='injected') ?? connectors[0];
-  const walletActions = betaMode ? <a className="button ghost" href={repo}>Source code</a> : address
+  const walletActions = betaMode ? <button className="button primary" aria-haspopup="dialog" onClick={()=>setConnectOpen(true)}>Wallet access</button> : address
     ? <><span className="account" title={address}>{short(address)}</span><button className="button secondary" onClick={()=>disconnect.mutate({})}>Disconnect</button></>
     : <button className="button primary" aria-haspopup="dialog" disabled={connect.isPending}
         onClick={()=>setConnectOpen(true)}>{connect.isPending?'Connecting…':'Connect wallet'}</button>;
-  const online=network.isSuccess && !network.isError && !network.data?.stale;
-  const lastUpdate=network.data ? new Date(network.dataUpdatedAt).toLocaleTimeString() : '—';
   const networkLabel=localMode?'Local fork':testnetMode?'Elysium Testnet':'Elysium Mainnet';
-  const networkStatus=<NetworkStatus online={online} stale={Boolean(network.data?.stale)} block={network.data?.number} lastUpdate={lastUpdate}/>;
   const notice=deployment.error?errorText(deployment.error):!address?'Connect an injected wallet to view your vault.':'';
   const status=<>
     {wrongNetwork && <div className="notice warn">Your wallet is on a different network. <button className="button secondary" onClick={()=>switchChain.mutate({chainId})}>Switch network</button></div>}
-    {!online && network.isError && <div className="notice warn">Network status is unavailable. <button className="text-button" onClick={()=>void network.refetch()}>Retry</button></div>}
-    {network.data && (network.data.stale || Date.now()-network.dataUpdatedAt>45000) && <div className="notice warn">The last verified network block may be stale.</div>}
+    {!betaMode && (network.isError || network.data?.stale) && <div className="notice warn">Transactions are paused until the network can be verified. <button className="text-button" onClick={()=>void network.refetch()}>Retry</button></div>}
     {connect.isPending && <p role="status" className="notice">Waiting for wallet connection…</p>}
     {connect.error && <div role="alert" className="notice warn">{errorText(connect.error)} Open this page in a browser with an injected wallet.</div>}
     {switchChain.error && <div role="alert" className="notice warn">{errorText(switchChain.error)}</div>}
@@ -368,11 +365,11 @@ export function App() {
     {records.isError?<Empty title="History unavailable" error><button className="text-button" onClick={()=>void records.refetch()}>Retry history</button></Empty>:
       records.isFetching&&!records.data?<Skeleton label="Loading confirmed activity…"/>:
       history.length?<div className="table-frame" tabIndex={0} role="region" aria-label="Confirmed vault events"><table>
-        <thead><tr><th scope="col">Event</th><th scope="col">Amount</th><th scope="col">Block</th><th scope="col">Transaction</th></tr></thead>
+        <thead><tr><th scope="col">Event</th><th scope="col">Amount</th><th scope="col">Transaction</th></tr></thead>
         <tbody>{[...history].reverse().map(row=><tr key={row.hash+String(row.index)}>
           <th scope="row">{row.executor?(row.executor===zeroAddress?'Executor revoked':'Executor authorized'):row.event}</th>
           <td className="value">{row.amount!==undefined?<span className="asset-inline">{assetLogo()}<Value>{showAmount(row.amount)}</Value></span>:'Unavailable'}</td>
-          <td>{row.block}</td><td><code title={row.hash}>{short(row.hash)}</code></td>
+          <td><code title={row.hash}>{short(row.hash)}</code></td>
         </tr>)}</tbody></table></div>:<Empty title="No confirmed activity">{vault.data?'No transactions were found in the current block window.':'Activity appears once a vault is available.'}</Empty>}
   </section>;
 
@@ -396,7 +393,18 @@ export function App() {
     history:{title:'Vault activity is unavailable',description:'There are no production vault events for this application to display.'},
   };
   let body:ReactNode;
-  if (route==='explore' && betaMode) {
+  if (route==='earn') {
+    body=<div className="earn-content">
+      <section className="earn-access" aria-label="Mainnet availability">
+        <div><small>Access</small><strong>Mainnet read-only</strong></div>
+        <div><small>Vault deposits</small><strong>Closed</strong></div>
+        <div><small>Strategy allocation</small><strong>Disabled</strong></div>
+      </section>
+      <VaultProducts showLink/>
+      {testnetMode?<Empty title="Market research is available on Mainnet"/>:
+        <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery embedded/></Suspense>}
+    </div>;
+  } else if (route==='explore' && betaMode) {
     body=<div className="public-overview"><VaultProducts/><section className="overview-note">
       <h2>How a personal vault works</h2><p>Each asset has its own vault. The owner controls withdrawals and can revoke delegated execution.</p>
       <p>Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.</p>
@@ -515,8 +523,7 @@ export function App() {
     </section>;
   } else if (route==='settings') {
     body=<section className="form-panel">
-      <h2>{networkLabel}</h2><p>Chain {chainId.toString()}</p>{networkStatus}
-      <button className="button secondary" disabled={network.isFetching} onClick={()=>void network.refetch()}>{network.isFetching?'Refreshing…':'Refresh network status'}</button>
+      <h2>{networkLabel}</h2>
       {!betaMode&&<section className="section-block"><h2>Vault executor</h2>{assetPicker()}
         <p>Current executor {vault.data?(vault.data.executor===zeroAddress?'Disabled':vault.data.executor):'Unavailable'}</p>
         <p>Only the owner can withdraw, exit, or claim rewards. Changing the executor clears any local allocation grant.</p>
@@ -538,15 +545,20 @@ export function App() {
     (action==='all'?'Withdraw all available '+(native?'HYPE':asset.symbol):(action==='deposit'?'Deposit ':'Withdraw ')+amount+' '+(native?'HYPE':asset.symbol))+
     (action==='deposit'&&!native?'. Your wallet may also request an exact-token allowance.':'.');
 
-  return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions}
-    network={networkStatus} readOnly={betaMode}>
-    <div className="page-heading"><h1>{pageTitle(route)}</h1></div>
+  return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions} readOnly={betaMode}>
+    <div className={'page-heading'+(route==='earn'?' earn-heading':'')}>
+      <h1>{pageTitle(route)}</h1>{route==='earn'&&<p>Explore personal vaults and review lending markets on Elysium.</p>}
+    </div>
     {releaseNotice}{status}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}
     </section>}
     {body}
-    {!betaMode&&connectOpen&&<Dialog title="Connect wallet" kind="transaction-dialog" onClose={()=>setConnectOpen(false)}>
+    {betaMode&&connectOpen&&<Dialog title="Wallet access" kind="wallet-dialog" onClose={()=>setConnectOpen(false)}>
+      <h3>Mainnet is read-only</h3><p>Wallet connection, deposits, and signing are unavailable in this release.</p>
+      <div className="actions"><button className="button primary" onClick={()=>setConnectOpen(false)}>Done</button></div>
+    </Dialog>}
+    {!betaMode&&connectOpen&&<Dialog title="Connect wallet" kind="transaction-dialog wallet-dialog" onClose={()=>setConnectOpen(false)}>
       <p>Use an injected wallet for {networkLabel}. Review connection requests in your wallet.</p>
       <div className="actions">
         <button className="button secondary" onClick={()=>setConnectOpen(false)}>Cancel</button>
