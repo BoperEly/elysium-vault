@@ -18,7 +18,7 @@ Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` bindin
 
 Read `vaultOf(owner, asset)` from a factory address verified for your deployment and check the returned vault’s `owner()` and `asset()`. Read `availableIdleAssets()` and simulate the call on that chain. In the owner’s wallet or contract interface call `withdraw(amount, false)` using token base units. Set the boolean to `true` only to unwrap verified WHYPE into native HYPE. `withdrawAll(bool)` withdraws owner-available idle after position closure. If an adapter holds funds, `exit(minimumAssets, deadline)` or `emergencyExit(minimumAssets, deadline)` precedes full withdrawal. Idle withdrawal remains available while the guardian pause is set.
 
-## Phase 2 free-tier local and hosted setup
+## Cloudflare Free local and hosted setup
 
 Build Pages from the repository root with Node 24.17.0 and run `pnpm install --frozen-lockfile && pnpm build`. The Pages configuration selects `apps/web/dist` when invoked from `apps/web`. Leave `VITE_MODE` unset in Cloudflare Pages. Set `VITE_ELYSIUM_RPC` only for a public unauthenticated RPC. Keep authenticated RPC endpoints in server-side secrets.
 
@@ -29,7 +29,7 @@ pnpm.cmd exec wrangler d1 migrations apply elysium-vault-local --local --config 
 pnpm.cmd exec wrangler dev --config wrangler.local.toml --port 8788 --test-scheduled
 ```
 
-The fixture database ID belongs only to that local configuration. Trigger the local cron endpoint and read `/executor` to verify heartbeat persistence. In an approved free Cloudflare account, create a D1 database, insert its issued binding ID in the production Worker configuration as `DB`, apply migrations to the named remote database, then deploy the read-only Worker. Keep `INDEX_FACTORY` and `INDEX_START` unset until a reviewed deployment exists. Set `RPC_FALLBACK` only after verifying chain identity and freshness. Keep Cron configured for monitoring. Pages may be connected to the repository after the public push is approved. The deploy workflow requires owner Cloudflare authentication. No hosted resource has been provisioned.
+The fixture database ID belongs only to that local configuration. Trigger the local cron endpoint and read `/executor` to verify heartbeat persistence. For the existing hosted Worker, apply remote migrations to `elysium-vault-beta` before deploying changes that depend on them. Keep `INDEX_FACTORY` and `INDEX_START` unset for the beta. PublicNode is the primary provider, followed by dRPC and Kinetiq. The Worker checks chain identity and tip freshness before accepting a provider. `/executor` reports RPC outages and recent scheduled reads. `/discovery/history` provides the stored observations.
 
 ### Owner setup after public deployment approval
 

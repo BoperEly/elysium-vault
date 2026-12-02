@@ -1,4 +1,24 @@
-# Elysium Vault Phase 3 report
+# Elysium Vault Phase 4 public beta
+
+Published December 2, 2026. The beta uses Cloudflare Free and serves read-only data for Elysium Mainnet chain 99901.
+
+| Deliverable | Verified result |
+|---|---|
+| Website | [https://elysium-vault-5r9.pages.dev](https://elysium-vault-5r9.pages.dev). Cloudflare Pages production deployment `3e34ff77-776d-4c23-b800-2c592fe065be` used source `43362a83f77542ce37ba73425ed6c5479ba6f8b7`. |
+| Worker API | [https://elysium-vault-api.boperely-elysium.workers.dev](https://elysium-vault-api.boperely-elysium.workers.dev). Worker version `ae323d87-708e-4c18-9455-feb6e245a7d7`. `/health` returned HTTP 200 and `read-only`. `/network` returned HTTP 200 at block **15,007,232**. |
+| GitHub | [BoperEly/elysium-vault](https://github.com/BoperEly/elysium-vault). Original software is MIT-licensed. The existing third-party notices are preserved and the site serves the bundled dependency licenses. The deployment source SHA is listed above. The [public main ref](https://api.github.com/repos/BoperEly/elysium-vault/git/ref/heads/main) identifies the current remote tip, which can advance when reports change. |
+| D1 and Cron | All three migrations applied to remote D1. A direct remote query returned **6 history rows across 4 venues**, up to block **15,007,498**. The minutely Worker heartbeat recorded a successful Uniswap V4 observation at block **15,006,314**. The history API returned two stored Uniswap V3 samples. |
+| Cost | **$0 for this deployment.** Cloudflare reported zero active account subscriptions before and after deployment. The release uses Pages, one Worker, one free subdomain and one D1 database. |
+| Verification | Two Playwright tests passed against the deployed site in Edge, including desktop and mobile layout, release guards, live network data, disclosures, source link and loading, failure and retry states. The existing local navigation test also passed. TypeScript, targeted ESLint and 10 targeted Vitest tests passed. |
+
+## Public release checks
+
+- The repository history scan passed. Gitleaks flagged 24 values in the Kinlend evidence. All 24 matched the live `idToMarketParams` loan and collateral token addresses at Elysium block 14,991,566. Review of the Phase 3 Slither findings found no release-blocking exposure in the read-only beta. The vault and adapter remain unaudited. [Security review](docs/SECURITY_REVIEW.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+- The production bundle scan found no HTTP loopback dependencies, `/local.json` lookup or testnet RPC reference. The website serves CSP and framing protections, and requests for `/local.json` only receive the static HTML fallback. The Worker allows browser CORS for the exact Pages origin and rejected a different origin with HTTP 403. The live edge rate test returned HTTP 429 with `Retry-After: 60`. The `/network` response carried a five-second cache policy, and `/discovery` a 30-second policy.
+- The schedule runs one venue per minute and makes up to four D1 statements on a successful discovery tick. The optional vault event index is off. This workload fits the published request and D1 query budgets. Public providers returned HTTP 429 on earlier scheduled invocations. The Worker now tries PublicNode, dRPC and Kinetiq and records outages without replacing the last valid observations. Successful post-change runs and persistence were verified. Sustained coverage still depends on shared RPC availability. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+- Owner authentication is complete. No further owner action is required for the deployed read-only beta. Testnet transactions and any future production contract deployment require separate authorization. Public deposits, live signing, performance fees and allocation are disabled. No smart contracts were deployed and no HYPE was spent.
+
+## Historical Phase 3 report
 
 Verified on December 2, 2026. Phase 3 continues from local commit `5228c9a772c325e3adc7a4a78d796eed6fd02efa`. Run `git rev-parse HEAD` in this repository for the Phase 3 commit SHA.
 
