@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatUnits } from 'viem';
 import { classifyOpportunity, defaultDiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
+import { LoadingSkeleton } from './design-system/components';
 
 type Result = { opportunities:Opportunity[];
   policy:{allocation:string;withdrawalBufferBps:number;maxUtilizationBps:number;maxSlippageBps:number;
@@ -38,7 +39,7 @@ function MarketHistory({market}:{market:Opportunity}) {
     return observation?[{block:sample.block,at:sample.observedAt,observation}]:[];
   });
   return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Historical supply APR and market observations</summary>
-    {open && (history.isPending?<p role="status">Loading history…</p>:history.isError?<p role="status">History is unavailable.</p>:
+    {open && (history.isPending?<LoadingSkeleton lines={2} label="Loading history" />:history.isError?<p role="status">History is unavailable.</p>:
       !rows?.length?<p>No historical samples for this market yet.</p>:<>
         <p>Market-level event windows can overlap. These samples do not measure personal vault earnings.</p>
         <ul>{rows.map(({block,at,observation})=><li key={block}>
