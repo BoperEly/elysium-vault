@@ -27,7 +27,7 @@ function marketStatus(screen:Screening, market:Opportunity, stale:boolean) {
 function MarketPair({market,tokens}:{market:Opportunity;tokens:ReturnType<typeof marketAssetsFor>}) {
   if (!tokens.length) return <span>{market.market}</span>;
   return <span className="market-pair">{tokens.map((token,index)=><span className="pair-token" key={token.address??'native'}>
-    <TokenIcon chainId={market.chainId} address={token.address}/><span>{token.symbol}</span>
+    <TokenIcon chainId={market.chainId} address={token.address}/><span title={token.name}>{token.symbol}</span>
     {index<tokens.length-1&&<span aria-hidden="true" className="pair-divider">/</span>}
   </span>)}</span>;
 }

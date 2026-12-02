@@ -33,22 +33,26 @@ export function marketAssetsFor(row:Pick<Opportunity,'id'|'chainId'|'contract'|'
   return pair.length===2 && pair.every(token=>token!==undefined)?pair:[];
 }
 
-function Mark({logo,name,className}:{logo?:BrandAsset|null;name:string;className:string}) {
+function Mark({logo,name,className,size=24,venueFallback=false}:{
+  logo?:BrandAsset|null;name:string;className:string;size?:number;venueFallback?:boolean;
+}) {
   const [failed,setFailed]=useState(false);
-  if (logo?.path && !failed) return <img className={className} src={logo.path} alt="" width={32} height={32}
+  if (logo?.path && !failed) return <img className={className} src={logo.path} alt="" width={size} height={size}
     title={logo.representation??name} decoding="async" onError={()=>setFailed(true)}/>;
+  if (!venueFallback) return null;
   const label='Logo unavailable for '+name;
   return <span className={className+' icon-unavailable'} role="img" aria-label={label} title={label}><ImageOff aria-hidden="true"/></span>;
 }
 
 export function TokenIcon({chainId,address}:{chainId:number;address:string|null}) {
   const token=tokenMetadata(chainId,address);
-  if (!token) return null;
+  if (!token?.logo?.path) return null;
+  const circleMinimum=token.symbol==='USDC';
   return <Mark key={tokenKey(chainId,address)} logo={token.logo} name={token.name}
-    className={'asset-icon'+(token.symbol==='USDC'?' usdc':'')}/>;
+    className={'asset-icon'+(circleMinimum?' usdc':'')} size={circleMinimum?32:28}/>;
 }
 
 export function ProtocolIcon({venue,chainId}:{venue:string;chainId:number}) {
   const logo=chainId===chain?venues.get(venue):undefined;
-  return <Mark key={chainId+':'+venue} logo={logo} name={venue} className={logo?.wordmark?'venue-icon venue-wordmark':'venue-icon'}/>;
+  return <Mark key={chainId+':'+venue} logo={logo} name={venue} className={logo?.wordmark?'venue-icon venue-wordmark':'venue-icon'} venueFallback/>;
 }

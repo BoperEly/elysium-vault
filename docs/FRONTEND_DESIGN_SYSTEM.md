@@ -12,13 +12,13 @@ The standalone homepage introduces personal vaults and opens the app at Earn. Ea
 | Market history | The production Worker `/discovery/history` endpoint reads stored D1 observations. Entries must match the market ID, chain, contract and block. The indicative APR chart requires at least two observed rates and leaves gaps for unavailable rates. Market-level borrow-interest event windows can overlap. |
 | Vault balances, activity and performance | Vault queries use the verified factory and SDK chain reads. Activity uses confirmed events, and the charts derive sums from those events in the displayed block window. Mainnet shows an availability state because it has no production vault deployment through the app. |
 | Wallet and transaction lifecycle | The injected wallet UI and status reflect the existing validation, simulation, submission and receipt flow. A successful confirmation requires a real receipt from the isolated supported deployment. |
-| Asset identity | `verified-assets.json` holds token names, addresses and decimals rechecked against Elysium chain `99901`, block `15639824`. Pairs come from reported token addresses, confirmed Kinlend market keys, or pinned pool keys. It contains identity metadata only. [Asset coverage report](ASSET_BRAND_COVERAGE.md) |
+| Asset identity | `verified-assets.json` holds token names, addresses and decimals rechecked against Elysium chain `99901`, block `15785799`. Pairs come from reported token addresses, confirmed Kinlend market keys, or pinned pool keys. It contains identity metadata only. [Asset coverage report](ASSET_BRAND_COVERAGE.md) |
 
 The prior bundled Kinlend balances and rates were removed from the frontend. Historical protocol evidence files remain in the repository for the existing backend and research. Test fixtures are used by local automated checks only.
 
 ## Brand assets
 
-`asset-branding.json` records the chosen artwork, its source and the allowed context. The locally served marks identify HYPE, WHYPE using the underlying HYPE mark, USDC, kHYPE, KNTQ, Aero and RamsesX. The two slots in a verified pair always show the respective symbol and either its mark or an accessible unavailable-logo indicator. Documentation provides attribution. [Asset coverage report](ASSET_BRAND_COVERAGE.md)
+`asset-branding.json` records each logo and its provenance. Token artwork is served locally at 28 px, with USDC at Circle’s published 32 px minimum. Each asset keeps its on-chain ticker and verified name when artwork is unavailable or fails to load. [Asset coverage report](ASSET_BRAND_COVERAGE.md)
 
 ## Interface and motion
 

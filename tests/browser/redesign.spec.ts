@@ -94,14 +94,18 @@ test('vault product pages are separate from all live market pairs', async ({page
   await expect(table.locator('tbody tr')).toHaveCount(data.opportunities.length);
   for (const observed of data.opportunities) {
     const match=table.locator(`[data-market-id="${observed.id}"]`);
-    await expect(match.locator('.pair-token .asset-icon')).toHaveCount(2);
+    await expect(match.locator('.pair-token')).toHaveCount(2);
+    await expect(match.locator('.pair-token .icon-unavailable')).toHaveCount(0);
     await expect(match.locator('.market-link')).toHaveAttribute('aria-label',new RegExp(' · '+observed.venue+'$'));
     await expect(match.locator('.market-status .status')).toHaveText(/^(Unavailable|Under review)$/);
     if (observed.withdrawable!==null) await expect(match.locator('td.market-cash')).toHaveText(formatUnits(BigInt(observed.withdrawable),6)+' USDC');
     if (observed.sampledSupplyAprBps!==null) await expect(match.locator('td.market-rate')).toHaveText((observed.sampledSupplyAprBps/100).toFixed(2)+'%');
   }
   await expect(table.getByRole('button',{name:'kHYPE/WHYPE · Aero'}).locator('.pair-token img')).toHaveCount(2);
-  await expect(table.getByRole('button',{name:'MONTRA/WHYPE · RamsesX'}).locator('.asset-icon.icon-unavailable')).toHaveAttribute('aria-label','Logo unavailable for Montra');
+  await expect(table.getByRole('button',{name:'MONTRA/WHYPE · RamsesX'}).locator('.pair-token img')).toHaveCount(2);
+  const stock=table.getByRole('button',{name:'EQNVDA/USDC · Kinlend'});
+  await expect(stock.locator('.pair-token').first().locator('span[title]')).toHaveText('EQNVDA');
+  await expect(stock.locator('.pair-token').first().locator('img,svg')).toHaveCount(0);
   await expect(table.getByRole('button',{name:'WHYPE/USDC · Kinlend'}).locator('.pair-token img')).toHaveCount(2);
   await expect(table.locator('.venue-icon')).toHaveCount(0);
   await page.getByText('Monitored protocols',{exact:false}).click();
