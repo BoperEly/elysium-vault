@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { CircleAlert, Inbox, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export function IconButton({ label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {label:string}) {
-  return <button type="button" {...props} className="icon-button" aria-label={label} title={label}>{children}</button>;
+  return <button type="button" {...props} className="icon-button" aria-label={label} data-tooltip={label}>{children}</button>;
 }
 
 export function Status({ children, tone = 'neutral' }: {children:ReactNode; tone?:'neutral'|'good'|'warn'|'error'|'accent'}) {
@@ -10,8 +10,12 @@ export function Status({ children, tone = 'neutral' }: {children:ReactNode; tone
 }
 
 export function Empty({ title, children, error = false }: {title:string; children?:ReactNode; error?:boolean}) {
-  return <div className="empty"><span className="empty-icon" aria-hidden="true">{error ? <CircleAlert /> : <Inbox />}</span>
+  return <div className={'empty'+(error?' is-error':'')} role={error?'alert':undefined}>
     <strong>{title}</strong>{children && <div className="empty-description">{children}</div>}</div>;
+}
+
+export function Value({ children }: {children:string}) {
+  return <span className="financial-update" key={children}>{children}</span>;
 }
 
 export function Skeleton({ label, rows = 3 }: {label:string; rows?:number}) {
@@ -38,11 +42,5 @@ export function Dialog({ title, onClose, children, kind = '' }: {title:string;on
 }
 
 export function Brand({ name }: {name:string}) {
-  return <a href="#landing" className="brand"><span className="brandmark" aria-hidden="true"><i /><i /></span>{name}</a>;
-}
-
-export function ReleaseLabels() {
-  return <div className="release-labels" aria-label="Public release status">
-    <Status tone="accent">Public Beta</Status><Status>Mainnet Read-Only</Status><Status tone="warn">Production Deposits Disabled</Status>
-  </div>;
+  return <a href="#landing" className="brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/></span>{name}</a>;
 }

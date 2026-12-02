@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpen, ChartNoAxesCombined, ChevronRight, CirclePlus, Compass, House, Layers3,
+import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, X,
   PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { Brand, Dialog, Empty, IconButton, Status } from './Ui';
 
@@ -15,19 +15,20 @@ const shortcuts: Page[] = [...groups.flatMap(group=>group.pages),{id:'landing',l
   {id:'explore',label:'Explore vaults',icon:Compass},{id:'create',label:'Create vault',icon:CirclePlus},
   {id:'fund',label:'Deposit & withdraw',icon:SlidersHorizontal},{id:'emergency',label:'Emergency withdrawal',icon:ShieldCheck}];
 const parents: Record<string,string> = {explore:'vaults',create:'vaults',fund:'vaults',emergency:'security'};
+const privateRoutes=new Set(['history','analytics','settings','explore','create','fund','emergency']);
 export const pageTitle = (route:string) => shortcuts.find(page=>page.id===route)?.label ?? 'Page unavailable';
 
 export function NetworkStatus({ online, stale, block, lastUpdate }: {online:boolean;stale:boolean;block?:bigint;lastUpdate:string}) {
   return <div className="side-status">
     <Status tone={online?'good':'warn'}>{online?'RPC connected':stale?'RPC data stale':'RPC unavailable'}</Status>
-    <span className="mono">Block {block?.toLocaleString() ?? '—'}</span><small>Checked {lastUpdate}</small>
+    {block!==undefined && <span>Block {block.toLocaleString()}</span>}{lastUpdate!=='—' && <small>Checked {lastUpdate}</small>}
   </div>;
 }
 
-function Palette({ onClose }: {onClose:()=>void}) {
+function Palette({ onClose,readOnly }: {onClose:()=>void;readOnly:boolean}) {
   const [query,setQuery] = useState('');
   const [selection,setSelection] = useState(0);
-  const matches = shortcuts.filter(page=>(page.label+' '+page.id).toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = shortcuts.filter(page=>(!readOnly||!privateRoutes.has(page.id)) && (page.label+' '+page.id).toLowerCase().includes(query.trim().toLowerCase()));
   function keydown(event:KeyboardEvent<HTMLInputElement>) {
     if (!matches.length) return;
     if (event.key==='ArrowDown' || event.key==='ArrowUp') {
@@ -44,14 +45,14 @@ function Palette({ onClose }: {onClose:()=>void}) {
       value={query} onChange={event=>{setQuery(event.target.value);setSelection(0);}} onKeyDown={keydown} /></label>
     {matches.length ? <ul className="command-list" aria-label="Matching pages">{matches.map(({id,label,icon:Icon},i)=><li key={id}>
       <a href={'#'+id} className={i===selection?'selected':''} onMouseEnter={()=>setSelection(i)} onClick={onClose}>
-        <Icon aria-hidden="true" />{label}<ArrowRight className="command-arrow" aria-hidden="true" />
+        <Icon aria-hidden="true" />{label}
       </a></li>)}</ul> : <Empty title="No pages match" />}
     <div className="command-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>↵</kbd> Open <kbd>Esc</kbd> Close</div>
   </Dialog>;
 }
 
-export function Workspace({ brand, route, menu, setMenu, wallet, network, children }: {
-  brand:string;route:string;menu:boolean;setMenu:(open:boolean)=>void;wallet:ReactNode;network:ReactNode;children:ReactNode;
+export function Workspace({ brand, route, menu, setMenu, wallet, network, readOnly, children }: {
+  brand:string;route:string;menu:boolean;setMenu:(open:boolean)=>void;wallet:ReactNode;network:ReactNode;readOnly:boolean;children:ReactNode;
 }) {
   const [collapsed,setCollapsed] = useState(false);
   const [search,setSearch] = useState(false);
@@ -82,12 +83,12 @@ export function Workspace({ brand, route, menu, setMenu, wallet, network, childr
     <a href="#workspace-content" className="skip-link" onClick={event=>{event.preventDefault();document.getElementById('workspace-content')?.focus();}}>Skip to content</a>
     {menu && <button className="drawer-scrim" aria-label="Close navigation" tabIndex={-1} onClick={()=>setMenu(false)} />}
     <aside className={'sidebar'+(menu?' open':'')} id="workspace-navigation" ref={sidebarRef}>
-      <div className="sidebar-brand"><Brand name={brand}/></div>
+      <div className="sidebar-brand"><Brand name={brand}/>{menu&&<IconButton label="Close navigation drawer" onClick={()=>setMenu(false)}><X/></IconButton>}</div>
       <nav aria-label="Primary">{groups.map(group=><div className="nav-group" key={group.label}><h2>{group.label}</h2>
-        {group.pages.map(({id,label,icon:Icon})=><a key={id} href={'#'+id} title={label} className={route===id||parent===id?'active':''}
+        {group.pages.filter(page=>!readOnly||!privateRoutes.has(page.id)).map(({id,label,icon:Icon})=><a key={id} href={'#'+id} title={label} className={route===id||parent===id?'active':''}
           aria-current={route===id?'page':undefined} onClick={()=>setMenu(false)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
       </div>)}</nav>
-      <div className="sidebar-footer">{network}</div>
+      {network&&<div className="sidebar-footer">{network}</div>}
     </aside>
     <div className="workspace-frame">
       <header className="topbar">
@@ -95,16 +96,15 @@ export function Workspace({ brand, route, menu, setMenu, wallet, network, childr
           <div className="desktop-toggle"><IconButton label={collapsed?'Expand sidebar':'Collapse sidebar'} onClick={()=>setCollapsed(!collapsed)}>
             {collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</IconButton></div>
           <div className="mobile-toggle" ref={mobileToggle}><IconButton label="Toggle navigation" aria-expanded={menu} aria-controls="workspace-navigation" onClick={()=>setMenu(!menu)}>
-            {menu?<PanelLeftClose/>:<PanelLeftOpen/>}</IconButton></div>
-          <nav className="breadcrumb" aria-label="Breadcrumb"><span className="breadcrumb-context">Workspace</span>
-            <ChevronRight aria-hidden="true"/>{parent && <><a href={'#'+parent}>{pageTitle(parent)}</a><ChevronRight aria-hidden="true"/></>}
+            <Menu/></IconButton></div>
+          <nav className="breadcrumb" aria-label="Breadcrumb">{parent && <><a href={'#'+parent}>{pageTitle(parent)}</a><span aria-hidden="true">/</span></>}
             <span aria-current="page">{pageTitle(route)}</span></nav>
         </div>
         <div className="top-actions" inert={menu}><button type="button" className="search-button" aria-label="Search workspace" onClick={()=>setSearch(true)}>
           <Search aria-hidden="true"/><span>Search</span><kbd>⌘/Ctrl K</kbd></button>{wallet}</div>
       </header>
-      <main id="workspace-content" tabIndex={-1} className="workspace-main" inert={menu}>{children}</main>
+      <main id="workspace-content" tabIndex={-1} className="workspace-main" inert={menu}><div key={route} className="route-pane">{children}</div></main>
     </div>
-    {search && <Palette onClose={()=>setSearch(false)}/>}
+    {search && <Palette readOnly={readOnly} onClose={()=>setSearch(false)}/>}
   </div>;
 }

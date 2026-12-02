@@ -1,24 +1,39 @@
-import { expect, test } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import mainnet from '../../deployments/mainnet.json' with { type: 'json' };
+
+async function captureDialog(page:Page,name:string) {
+  const output=process.env.REDESIGN_SCREENSHOTS;
+  if (!output) return;
+  const previous=page.viewportSize();
+  for (const [width,height] of [[1920,1080],[1440,900],[1280,800],[768,1024],[390,844]]) {
+    const folder=join(output,String(width));
+    await mkdir(folder,{recursive:true});
+    await page.setViewportSize({width,height});
+    await page.screenshot({path:join(folder,name+'.png'),animations:'disabled'});
+  }
+  if(previous) await page.setViewportSize(previous);
+}
 
 test('landing, dashboard and strategy states navigate on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 842 });
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:'Intelligent capital. Absolute control.'})).toBeVisible();
-  await page.getByRole('link', { name: 'Open dashboard' }).click();
+  await expect(page.getByRole('heading',{name:'Your capital. Your control.'})).toBeVisible();
+  await page.getByRole('link', { name: 'Open workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByText('Net APY')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Vault balances'})).toBeVisible();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('link', { name: 'Strategies', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible();
-  await expect(page.getByText('Production strategies are disabled.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Kinlend USDC markets'})).toBeVisible();
-  await expect(page.getByText('Allocation disabled',{exact:true})).toBeVisible();
+  await expect(page.getByText('Strategy allocation is unavailable.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Strategy eligibility'})).toBeVisible();
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('injected development wallet creates, wraps, partially withdraws and exits on Anvil', async ({ page, request }) => {
   test.skip(process.env.E2E_LOCAL !== '1', 'Run with E2E_LOCAL=1 and a freshly deployed local fork');
+  test.setTimeout(120_000);
   const rpcUrl = 'http://127.0.0.1:8545';
   const rpc = async (method: string, params: unknown[] = []) => {
     const result = await (await request.post(rpcUrl, { data: { jsonrpc: '2.0', id: 1, method, params } })).json();
@@ -62,9 +77,12 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
 
   await page.goto('/#create');
   await page.getByRole('button', { name: 'Connect wallet' }).click();
+  await captureDialog(page,'wallet-dialog');
+  await page.getByRole('button', { name: 'Continue with wallet' }).click();
   await page.getByRole('button', { name: 'Switch network' }).click();
   await page.getByRole('combobox', { name: 'Vault asset' }).selectOption('1');
   await page.getByRole('button', { name: 'Review vault creation' }).click();
+  await captureDialog(page,'transaction-dialog');
   await page.getByRole('button', { name: 'Simulate and sign' }).click();
   await expect(page.getByText('Confirmed on the local Elysium fork.')).toBeVisible({timeout:30000});
   await page.getByRole('link', { name: 'Manage existing vault' }).click({timeout:30000});
@@ -100,6 +118,7 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
   await page.getByRole('textbox', { name: 'Amount' }).fill('0.5');
   await page.getByRole('button', { name: 'Review transaction' }).click();
   await expect(page.getByText('Your wallet may also request an exact-token allowance.', {exact:false})).toBeVisible();
+  await captureDialog(page,'approval-dialog');
   await page.getByRole('button', { name: 'Simulate and sign' }).click();
   await expect(page.getByText('Available to withdraw 0.5 WHYPE')).toBeVisible({timeout:30000});
   await page.getByRole('link',{name:'Settings'}).click();

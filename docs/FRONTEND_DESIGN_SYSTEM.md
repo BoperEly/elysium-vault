@@ -1,31 +1,34 @@
-# Elysium Vault frontend design system
+# Elysium Vault frontend review
 
-The redesign uses a compact financial workspace with neutral blue-gray surfaces and a distinct Elysium wordmark. The landing preview reuses the live market table and keeps the public beta’s release status next to network health.
+The light-only workspace uses locally bundled Inter, neutral surfaces, compact navigation, and exact financial values. The landing presents the same market component as the workspace. Market research is available on Mainnet. Vault operations and strategy allocation remain unavailable. The user-facing custody and audit disclosures are on Security and Documentation.
 
-## Tokens and typography
+## Data source audit
 
-`apps/web/src/style.css` defines the shared palette. Canvas `#101114`, sidebar `#18191D`, elevated `#1C1D22`, hover `#23252B`, selected `#292B34`, and border `#292B32` define surface hierarchy. Use `#EDEDEF` for primary text and `#A0A1AB` for supporting text. Reserve `#777984` for low-emphasis decoration. Accent `#5E6AD2` identifies primary actions and `#707BDF` highlights focus and hover. Success, warning, and error use `#62B58C`, `#D4A35A`, and `#D96B76` with accompanying text.
-
-Inter Variable 4.1 is served locally. Its OFL is included under `apps/web/public/fonts`. Financial values use tabular numbers, and addresses, hashes, and chain identifiers use the system monospace stack. Typical sizes are 13–14 px for interface text, 11–12 px for metadata, 28 px for application titles, and up to 74 px for the landing headline. The 4 px spacing grid uses 6 px surface radii, 160 ms navigation transitions, and reduced-motion overrides. Lucide icons ship through the pinned package, with its license in the production build’s third-party notices.
-
-## Components
-
-| Use | Component or pattern |
+| Display | Source and checks |
 | --- | --- |
-| Navigation | `Workspace` provides the sidebar, breadcrumbs, responsive drawer, and command palette. Use Ctrl+K or Cmd+K, arrows to select, Enter to open, and Escape to close. The market tabs link to the explorer and strategy research views. |
-| Actions and forms | Use `.button` with `primary`, `secondary`, or `ghost`. `IconButton` supplies a written accessible name and title. Pair fields with labels. Native selects handle small sets of options. |
-| Financial information | `Metric` preserves verified zero values. Use an em dash or “Unavailable” for missing evidence. Tables keep real headers and expose horizontal scrolling inside their region where needed. Chart containers show an empty or loading state before rendering chain data. |
-| Market evidence | `YieldDiscovery` handles category and eligibility filters, allocation sizing, sortable columns, and a detail drawer. Use `compact` for dashboard and landing previews. The drawer retains history and risk explanations. |
-| Status and feedback | `Status` pairs color with written state. `Skeleton` labels loading, `Empty` supports retry or recovery, and transaction feedback uses a live region with a receipt check when confirmation is uncertain. |
-| Dialogs | `Dialog` uses native focus containment and returns focus to the opener. Desktop market evidence opens as a right drawer. Transaction confirmation becomes a bottom sheet on narrow screens. |
+| Network status | The production Worker `/network` response must identify chain `99901`, a recognized connectivity state, a numeric block, and a plausible timestamp. Local review can check the configured RPC directly. Last-known blocks retain their freshness warning. |
+| Market names, liquidity, indicative APR, execution quotes and events | The production Worker `/discovery` feed uses Elysium RPC. The UI checks chain and release status, contract and block identity, timestamps, and expected numeric field types. Liquidity and APR columns render only if there is applicable evidence. Null stays unavailable and a verified zero remains zero. Rates and cash belong to the market at its observation block. |
+| Eligibility and required liquidity | `classifyOpportunity` applies the existing published Worker policy to the selected screening size. The user can change the working assumption. It is labeled as a screening input and cannot trigger allocation or a transaction. Any estimated return requires fresh market evidence, independent pricing and a complete cost estimate. |
+| Market history | The production Worker `/discovery/history` endpoint reads stored D1 observations. Entries must match the market ID, chain, contract and block. The indicative APR chart requires at least two observed rates and leaves gaps for unavailable rates. Market-level borrow-interest event windows can overlap. |
+| Vault balances, activity and performance | Vault queries use the verified factory and SDK chain reads. Activity uses confirmed events, and the charts derive sums from those events in the displayed block window. Mainnet shows an availability state because it has no production vault deployment through the app. |
+| Wallet and transaction lifecycle | The injected wallet UI and status reflect the existing validation, simulation, submission and receipt flow. A successful confirmation requires a real receipt from the isolated supported deployment. |
+| Asset identity | `verified-assets.json` holds token names, addresses and decimals checked against Elysium chain `99901`, block `15617849`, and the pinned Kinlend market identities. It contains identity metadata only. Icon selection uses chain and contract address. The WHYPE wrapper and native HYPE have separate identities. |
 
-## Routes
+The prior bundled Kinlend balances and rates were removed from the frontend. Historical protocol evidence files remain in the repository for the existing backend and research. Test fixtures are used by local automated checks only.
 
-Landing, Overview, My vaults, Explore vaults, Create vault, Deposit & withdraw, Strategies, Markets, Analytics, Activity, Security & risk, Documentation, Settings, and Emergency withdrawal. Existing hash URLs remain valid. Markets has its own route. Strategies keeps the market explorer along with protocol-level availability and deployment sources.
+## Brand assets
+
+The official USDC token graphic is stored locally, byte-for-byte from Circle's USDC brand download. Its display size follows the 32 px digital token-mark guidance. Its use in this noncommercial interface identifies USDC on Elysium. The attribution lives in Documentation. Other project marks are recorded with their sources in `asset-branding.json`. If a correct asset or its applicable reuse terms cannot be confirmed, the UI retains the verified name and the market drawer identifies unavailable logos. Brand references do not imply partnerships. [Circle USDC Brand Kit](https://www.circle.com/pressroom#brand-kit) · [Circle Brand Use Policy](https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/CircleBrandUsePolicy.pdf) · [Uniswap trademark policy](https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines) · [Hyperliquid Brand Kit](https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit)
+
+## Interface and motion
+
+Application text uses 13–14 px Inter, supporting labels use 12 px, and page titles use 28 px on desktop. Financial text uses tabular numerals. Primary actions use the black button token. Status text uses semantic color alongside its visible meaning. Market columns align comparable figures and move protocol, liquidity and freshness into the row on narrow screens.
+
+The workspace animates route entry, mobile navigation, desktop sidebar width, dialog opening and real table reordering. Landing headings and actions enter in sequence. The source and availability sections reveal once as they enter view. Verified changes animate the new exact string without interpolating prices or balances. Reduced-motion preferences disable CSS animation and the table’s programmatic motion. Transaction confirmation, errors and warnings are set by the existing flow.
 
 ## Review locally
 
-Use the workspace-pinned Node and pnpm versions. In a PowerShell session at the repository root, start the loopback-only preview. The preview proxy forwards the two existing discovery read paths to the public Worker. The public Worker’s CORS and deployment settings remain under the existing release configuration.
+Use the pinned workspace Node and pnpm versions. These PowerShell commands start the local read-only review. The Vite development proxy forwards the existing discovery read paths to the production Worker.
 
 ```powershell
 $env:ELYSIUM_PREVIEW_PROXY = '1'
@@ -33,17 +36,6 @@ $env:VITE_DISCOVERY_API = 'http://127.0.0.1:51939'
 pnpm --filter @elysium/web dev --port 51939 --strictPort
 ```
 
-Open `http://127.0.0.1:51939`. For browser verification, set `REDESIGN_PREVIEW_URL` to that URL. Set `REDESIGN_SCREENSHOTS` to an output directory to capture all 14 routes at 1440, 1920, 768, and 390 px. The compiled-beta test requires `REDESIGN_BUILD_URL` pointed at a separately served build. The browser test adjusts CORS in its own request handler for loopback verification. It uses real read responses from the existing public Worker. The wallet regression requires a separate `VITE_MODE=local` dev instance and a disposable Anvil fork.
+Set `REDESIGN_PREVIEW_URL` to that loopback URL and run `pnpm exec playwright test tests/browser/redesign.spec.ts`. Set `REDESIGN_SCREENSHOTS` to capture each route and dialog at 1920×1080, 1440×900, 1280×800, 768×1024 and 390×844. The compiled-beta check uses `REDESIGN_BUILD_URL` for a separately served public build and authentic Worker responses through a test-only loopback CORS adapter. The wallet checks require a separate `VITE_MODE=local` dev server and a disposable Anvil Mainnet fork.
 
-```powershell
-pnpm exec playwright test tests/browser/redesign.spec.ts
-```
-
-## Changed files
-
-| Area | Files |
-| --- | --- |
-| App and components | `apps/web/src/App.tsx`, `Landing.tsx`, `Workspace.tsx`, `Ui.tsx`, `YieldDiscovery.tsx`, and `LendingMarkets.tsx` |
-| Design and assets | `apps/web/src/style.css`, `apps/web/index.html`, `apps/web/public/fonts/inter-variable.woff2`, and `apps/web/public/fonts/Inter-OFL.txt` |
-| Client tooling | `apps/web/package.json`, `apps/web/vite.config.ts`, and `pnpm-lock.yaml` |
-| Browser verification | `playwright.config.ts`, `tests/browser/redesign.spec.ts`, `tests/browser/release.spec.ts`, and `tests/browser/ui.spec.ts` |
+The preserved routes are Landing, Overview, My Vaults, Explore Vaults, Create Vault, Deposit & Withdraw, Markets, Strategies, Analytics, Activity, Security, Documentation, Settings and Emergency Withdrawal. Public navigation omits the standalone balance and transaction routes, which still resolve to explicit availability information.

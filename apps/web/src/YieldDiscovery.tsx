@@ -1,26 +1,27 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, CircleDollarSign, Landmark, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatUnits } from 'viem';
 import { classifyOpportunity, defaultDiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
-import { Dialog, Empty, Skeleton, Status } from './Ui';
+import { marketAssetsFor, ProtocolIcon, TokenIcon } from './AssetIcons';
+import { atomicValue, formatObservationAge, sourceLink, verifiedObservation } from './marketEvidence';
+import { Dialog, Empty, Skeleton, Status, Value } from './Ui';
 
-type Result = { opportunities:Opportunity[];
-  policy:{allocation:string;withdrawalBufferBps:number;maxUtilizationBps:number;maxSlippageBps:number;
-    horizonDays:number;maximumAgeSeconds:number;executionCost:string|null}; venues:{venue:string;status:string}[] };
-const loopback = ['localhost','127.0.0.1'];
-const localBrowser = loopback.includes(window.location.hostname);
-const api = import.meta.env.VITE_DISCOVERY_API || (import.meta.env.DEV && localBrowser
-  ? 'http://127.0.0.1:8788' : '');
-const format = (value: string | null | undefined, decimals: number, unit='') =>
-  typeof value==='string' && /^-?\d+$/.test(value) ? formatUnits(BigInt(value),decimals)+(unit?' '+unit:'') : 'Unavailable';
-const percent = (value: number | null) => value===null?'Unavailable':(value/100).toFixed(2)+'%';
+type Result = {opportunities:Opportunity[];policy:{allocation:string;withdrawalBufferBps:number;maxUtilizationBps:number;maxSlippageBps:number;
+  horizonDays:number;maximumAgeSeconds:number;executionCost:string|null};venues:{venue:string;status:string}[]};
+type Sample={block:string;observedAt:number;observation:Opportunity};
+const loopback=['localhost','127.0.0.1'];
+const localBrowser=loopback.includes(window.location.hostname);
+const api=import.meta.env.VITE_DISCOVERY_API || (import.meta.env.DEV&&localBrowser?'http://127.0.0.1:8788':'');
+const amount=(value:string|null|undefined,decimals=6,unit='USDC')=>atomicValue(value)?formatUnits(BigInt(value),decimals)+' '+unit:'Unavailable';
+const percent=(value:number|null|undefined)=>typeof value==='number'?(value/100).toFixed(2)+'%':'Unavailable';
+const kindLabel=(kind:Opportunity['kind'])=>kind==='lending'?'Lending':'Liquidity pool';
+const tone=(status:string)=>status==='Eligible for further review'?'good':status==='Unavailable'?'neutral':'warn';
 
-async function readDiscovery(path: string) {
+async function readDiscovery(path:string) {
   const endpoint=new URL(path,api);
-  if (endpoint.protocol!=='https:' && !(localBrowser && endpoint.protocol==='http:' && loopback.includes(endpoint.hostname))) {
-    throw Error('Untrusted discovery endpoint');
-  }
+  if (endpoint.protocol!=='https:' && !(localBrowser&&endpoint.protocol==='http:'&&loopback.includes(endpoint.hostname))) throw Error('Untrusted discovery endpoint');
   const response=await fetch(endpoint,{signal:AbortSignal.timeout(8000)});
   if (!response.ok) throw Error('Discovery feed unavailable');
   return response.json();
@@ -28,167 +29,202 @@ async function readDiscovery(path: string) {
 
 function MarketHistory({market}:{market:Opportunity}) {
   const [open,setOpen]=useState(false);
-  const history=useQuery({ queryKey:['discovery-history',api,market.venue],enabled:Boolean(api) && open,staleTime:60000,
+  const history=useQuery({queryKey:['discovery-history',api,market.venue,market.id,market.contract],enabled:Boolean(api)&&open,staleTime:60000,
     queryFn:async()=>{
       const data=await readDiscovery('/discovery/history?venue='+encodeURIComponent(market.venue));
       if (data.venue!==market.venue || !Array.isArray(data.samples)) throw Error('Discovery history unavailable');
-      return data.samples as {block:string;observedAt:number;observations:Opportunity[]}[];
-    },
-  });
-  const rows=history.data?.flatMap(sample=>{
-    const observation=sample.observations.find(row=>row.id===market.id);
-    return observation?[{block:sample.block,at:sample.observedAt,observation}]:[];
-  });
-  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Historical supply APR and market observations</summary>
-    {open && (history.isPending?<p role="status">Loading history…</p>:history.isError?<p role="status">History is unavailable.</p>:
-      !rows?.length?<p>No historical samples for this market yet.</p>:<>
-        <p>Market-level event windows can overlap. These samples do not measure personal vault earnings.</p>
-        <ul className="market-history-list">{rows.map(({block,at,observation})=><li key={block}>
-          <time dateTime={new Date(at*1000).toISOString()}>{new Date(at*1000).toLocaleString()}</time>
-          <span>Block {block} · APR {percent(observation.sampledSupplyAprBps)} · Cash {format(observation.withdrawable,6,'USDC')}</span>
-          <span>Booked interest {format(observation.accruedInterest,6,'USDC')} · Bad debt {format(observation.realizedBadDebt,6,'USDC')}</span>
+      return data.samples.flatMap((sample:{block?:unknown;observedAt:number;observations?:unknown}):Sample[]=>{
+        if (!sample || !atomicValue(sample.block)||!Number.isSafeInteger(sample.observedAt)||sample.observedAt<=0||
+          sample.observedAt>Date.now()/1000+5||!Array.isArray(sample.observations)) return [];
+        const observation=sample.observations.filter(verifiedObservation).find(row=>row.id===market.id &&
+          row.contract.toLowerCase()===market.contract.toLowerCase() && row.block===sample.block);
+        return observation?[{block:sample.block,observedAt:sample.observedAt,observation}]:[];
+      });
+    }});
+  const samples=history.data;
+  const series=samples?.slice().sort((a:Sample,b:Sample)=>a.observedAt-b.observedAt).map((row:Sample)=>({
+    block:row.block,apr:row.observation.sampledSupplyAprBps===null?null:row.observation.sampledSupplyAprBps/100,
+  })) ?? [];
+  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Historical observations</summary>
+    {open&&(history.isPending?<Skeleton label="Loading history…" rows={2}/>:
+      history.isError?<Empty title="History is unavailable" error><button className="text-button" onClick={()=>void history.refetch()}>Retry history</button></Empty>:
+      !samples?.length?<p>No stored observations for this market.</p>:<>
+        <p>Market-level observations. Borrow-interest windows can overlap.</p>
+        {series.filter((row:{apr:number|null})=>row.apr!==null).length>=2&&<div className="market-history-chart" aria-label="Historical indicative market APR">
+          <ResponsiveContainer width="100%" height={144}><LineChart data={series} margin={{left:0,right:16,top:8,bottom:0}}>
+            <XAxis dataKey="block" tick={{fontSize:11}} minTickGap={30}/><YAxis width={40} unit="%" tick={{fontSize:11}}/>
+            <Tooltip contentStyle={{background:'var(--surface)',border:'1px solid var(--border)'}} labelFormatter={block=>'Block '+block}/>
+            <Line dataKey="apr" name="Indicative APR (%)" stroke="var(--text)" strokeWidth={1.5} type="linear" connectNulls={false} isAnimationActive={false}/>
+          </LineChart></ResponsiveContainer></div>}
+        <ul className="market-history-list">{samples.map(({block,observedAt,observation}:Sample)=><li key={block}>
+          <time dateTime={new Date(observedAt*1000).toISOString()}>{new Date(observedAt*1000).toLocaleString()}</time>
+          <span>Block {block} · APR {percent(observation.sampledSupplyAprBps)} · Cash {amount(observation.withdrawable)}</span>
+          <span>Borrow interest {amount(observation.accruedInterest)} · Bad debt {amount(observation.realizedBadDebt)}</span>
         </li>)}</ul></>)}
   </details>;
 }
 
-type SortKey = 'market'|'cash'|'apr'|'age';
-const sortColumns: {key:SortKey;label:string;className:string}[] = [
-  {key:'market',label:'Market',className:'market-name'},{key:'cash',label:'Available liquidity',className:'market-cash'},
-  {key:'apr',label:'Indicative APR',className:'market-rate'},{key:'age',label:'Observed',className:'market-age'},
+type SortKey='market'|'venue'|'cash'|'apr'|'age';
+const columns:{key:SortKey;label:string;style:string}[]=[
+  {key:'market',label:'Market',style:'market-name'},{key:'venue',label:'Protocol',style:'market-venue'},
+  {key:'cash',label:'Available liquidity',style:'market-cash'},{key:'apr',label:'Indicative APR',style:'market-rate'},
+  {key:'age',label:'Observed',style:'market-age'},
 ];
-const kindLabel = (kind:Opportunity['kind']) => kind==='lending'?'Lending':'Liquidity pool';
-const marketValue = (row:Opportunity,key:SortKey) => {
-  if (key==='market') return row.venue+' '+row.market;
+function sortValue(row:Opportunity,key:SortKey) {
+  if (key==='market') return row.market;
+  if (key==='venue') return row.venue;
   if (key==='cash') return row.withdrawable===null?null:BigInt(row.withdrawable);
   if (key==='apr') return row.sampledSupplyAprBps;
   return row.timestamp;
-};
-const marketTone = (status:string) => status==='Eligible for further review'?'good':status==='Unavailable'?'neutral':'warn';
+}
+
+function useRowMotion(key:string) {
+  const body=useRef<HTMLTableSectionElement>(null);
+  const previous=useRef(new Map<string,number>());
+  useLayoutEffect(()=>{
+    const table=body.current;
+    if (!table||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const next=new Map<string,number>();
+    for (const row of table.rows) {
+      const id=row.dataset.marketId!;
+      const top=row.offsetTop;
+      const before=previous.current.get(id);
+      next.set(id,top);
+      if (!previous.current.size || before===top) continue;
+      const delta=before===undefined?4:Math.max(-28,Math.min(28,before-top));
+      row.animate([{transform:'translateY('+delta+'px)',opacity:before===undefined?.6:.78},{transform:'translateY(0)',opacity:1}],
+        {duration:175,easing:'cubic-bezier(.22,.72,.27,1)'});
+    }
+    previous.current=next;
+  },[key]);
+  return body;
+}
 
 export function YieldDiscovery({riskOnly=false,compact=false}:{riskOnly?:boolean;compact?:boolean}) {
-  const headingId=useId();
+  const id=useId();
   const [allocation,setAllocation]=useState('');
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [eligibility,setEligibility]=useState('');
-  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>(compact?{key:'cash',ascending:false}:{key:'market',ascending:true});
   const [activeMarket,setActiveMarket]=useState<string>();
-  const feed=useQuery({
-    queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30000,staleTime:15000,
-    queryFn:async()=>{
+  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>(compact?{key:'cash',ascending:false}:{key:'market',ascending:true});
+  const feed=useQuery({queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30_000,staleTime:15_000,
+    queryFn:async():Promise<Result>=>{
       const data=await readDiscovery('/discovery');
-      if (data.chainId!==99901 || data.productionEnabled!==false || !Array.isArray(data.opportunities) ||
-        !Array.isArray(data.venues)) throw Error('Discovery response unavailable');
-      return data as Result;
-    },
-  });
+      if (data.chainId!==99901 || data.productionEnabled!==false || !Array.isArray(data.opportunities) || !Array.isArray(data.venues) ||
+        !atomicValue(data.policy?.allocation)) throw Error('Discovery response unavailable');
+      const policy=data.policy as Result['policy'];
+      if (![policy.withdrawalBufferBps,policy.maxUtilizationBps,policy.maxSlippageBps,policy.horizonDays,policy.maximumAgeSeconds].every(value=>Number.isSafeInteger(value)&&value>0) ||
+        (policy.executionCost!==null&&!atomicValue(policy.executionCost))) throw Error('Discovery policy is unavailable');
+      const opportunities=data.opportunities.filter(verifiedObservation);
+      if (data.opportunities.length&&!opportunities.length) throw Error('No verified observations');
+      return {opportunities,policy,venues:data.venues.filter((venue:{venue?:unknown;status?:unknown}|null)=>typeof venue?.venue==='string'&&typeof venue.status==='string')};
+    }});
   const configured=feed.data?.policy;
   const base=BigInt(configured?.allocation ?? defaultDiscoveryPolicy.allocation);
-  const selected=allocation ? BigInt(allocation) : base;
-  const policy={...defaultDiscoveryPolicy,...configured,allocation:selected,
-    executionCost:selected===base && configured?.executionCost ? BigInt(configured.executionCost) : null};
+  const selected=allocation?BigInt(allocation):base;
+  const policy={...defaultDiscoveryPolicy,...configured,allocation:selected,executionCost:selected===base&&configured?.executionCost?BigInt(configured.executionCost):null};
   const now=Math.floor(Date.now()/1000);
+  const observations=(feed.data?.opportunities ?? []).map(m=>({m,screen:classifyOpportunity(m,policy,now)}));
+  const statuses=[...new Set(observations.map(row=>row.screen.status))].sort();
+  const filtered=observations.filter(({m,screen})=>(m.venue+' '+m.market).toLowerCase().includes(search.trim().toLowerCase()) &&
+    (!category||m.kind===category)&&(!eligibility||screen.status===eligibility)).sort(({m:a},{m:b})=>{
+      const left=sortValue(a,sort.key),right=sortValue(b,sort.key);
+      if (left===null||right===null) return left===right?0:left===null?1:-1;
+      const order=typeof left==='string'&&typeof right==='string'?left.localeCompare(right):left<right?-1:left>right?1:0;
+      return sort.ascending?order:-order;
+    });
+  const rows=compact?filtered.slice(0,5):filtered;
+  const visibleColumns=columns.filter(column=>column.key!=='cash' || observations.some(row=>row.m.withdrawable!==null))
+    .filter(column=>column.key!=='apr' || observations.some(row=>row.m.sampledSupplyAprBps!==null));
+  const tableBody=useRowMotion(rows.map(row=>row.m.id).join('\n'));
+  const detail=observations.find(row=>row.m.id===activeMarket);
 
-  const opportunities=(feed.data?.opportunities ?? []).map(m=>({m,screen:classifyOpportunity(m,policy,now)}));
-  const statuses=[...new Set(opportunities.map(row=>row.screen.status))].sort();
-  const rows=opportunities.filter(({m,screen})=>
-    (m.venue+' '+m.market).toLowerCase().includes(search.trim().toLowerCase()) && (!category || m.kind===category) &&
-    (!eligibility || screen.status===eligibility)).sort(({m:a},{m:b})=>{
-    const left=marketValue(a,sort.key),right=marketValue(b,sort.key);
-    if (left===null || right===null) return left===right?0:left===null?1:-1;
-    const order=typeof left==='string' && typeof right==='string'?left.localeCompare(right):left<right?-1:left>right?1:0;
-    return sort.ascending?order:-order;
-  });
-  const detail=opportunities.find(row=>row.m.id===activeMarket);
-
-  return <section className={'discovery'+(compact?' compact-discovery':'')} aria-labelledby={headingId}>
-    <div className="section-heading"><div><h2 id={headingId}>{riskOnly?'Strategy risk dashboard':'Market discovery'}</h2>
-      <p>{riskOnly?'Review pricing, liquidity and security evidence.':'Compare observed lending and liquidity markets on Elysium.'}</p></div>
-      <Status tone="accent">Read-only evidence</Status></div>
-    {!api ? <Empty title="Discovery endpoint unavailable">This build has no scheduled discovery endpoint.</Empty> : feed.isPending ?
-      <Skeleton label="Loading market evidence…" /> : feed.isError ? <Empty title="Live discovery is unavailable." error>
-        <button className="button secondary" onClick={()=>void feed.refetch()}>Retry discovery</button></Empty> :
-      !opportunities.length ? <Empty title="No scheduled samples yet">Observations appear after the next successful scan.</Empty> : <>
-        {!compact && <div className="market-toolbar">
-          <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search markets…" value={search}
-            onChange={event=>setSearch(event.target.value)}/></label>
+  return <section className="discovery" aria-labelledby={id}>
+    <div className="section-heading"><div><h2 id={id} className={!riskOnly&&!compact?'sr-only':undefined}>{riskOnly?'Strategy eligibility':compact?'Market observations':'Market discovery'}</h2>
+      <p>{riskOnly?'Screening results for observed lending and liquidity markets.':'Liquidity and rates are observations from the listed protocols.'}</p></div></div>
+    {!api?<Empty title="Discovery endpoint unavailable"/>:feed.isPending?<Skeleton label="Loading market evidence…"/>:
+      feed.isError?<Empty title="Live discovery is unavailable." error><button className="button secondary" onClick={()=>void feed.refetch()}>Retry discovery</button></Empty>:
+      !observations.length?<Empty title="No verified market observations"/>:<>
+        {!compact&&<div className="market-toolbar">
+          <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search markets" value={search} onChange={event=>setSearch(event.target.value)}/></label>
           <select aria-label="Strategy category" value={category} onChange={event=>setCategory(event.target.value)}>
             <option value="">All categories</option><option value="lending">Lending</option><option value="liquidity">Liquidity pools</option></select>
           <select aria-label="Eligibility filter" value={eligibility} onChange={event=>setEligibility(event.target.value)}>
             <option value="">All eligibility</option>{statuses.map(status=><option key={status}>{status}</option>)}</select>
-          {!riskOnly && <label className="allocation-filter" title="Compare allocation size"><SlidersHorizontal aria-hidden="true"/>
-            <select aria-label="Compare allocation size" value={allocation} onChange={event=>setAllocation(event.currentTarget.value)}>
-              <option value="">{format(base.toString(),6,'USDC')} allocation</option>
-              {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=>
-                <option value={String(BigInt(size)*1_000_000n)} key={size}>{size} USDC</option>)}
-            </select></label>}
+          <select aria-label="Compare allocation size" value={allocation} onChange={event=>setAllocation(event.currentTarget.value)}>
+            <option value="">Screening size · {amount(base.toString())}</option>
+            {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=><option key={size} value={String(BigInt(size)*1_000_000n)}>{size} USDC</option>)}
+          </select>
         </div>}
-        {rows.length ? <div className="table-frame"><table className="market-table">
-          <thead><tr>{sortColumns.map(({key,label,className})=>{
-            const SortIcon=key!==sort.key?ArrowDownUp:sort.ascending?ArrowUp:ArrowDown;
-            return <th key={key} className={className} scope="col" aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):undefined}>
-              <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'})}>{label}<SortIcon aria-hidden="true"/></button></th>;
-          })}<th scope="col" className="market-status">Eligibility</th></tr></thead>
-          <tbody>{(compact?rows.slice(0,5):rows).map(({m,screen})=>{
-            const MarketIcon=m.kind==='lending'?Landmark:CircleDollarSign;
-            const age=Math.max(0,Math.floor((now-m.timestamp)/60));
+        {rows.length?<div className="table-frame"><table className="market-table"><thead><tr>
+          {visibleColumns.map(({key,label,style})=><th key={key} className={style} scope="col" aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):undefined}>
+            <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'||key==='venue'})}>
+              {label}{sort.key===key&&(sort.ascending?<ArrowUp aria-hidden="true"/>:<ArrowDown aria-hidden="true"/>)}</button></th>)}
+          <th scope="col" className="market-status">Eligibility</th></tr></thead>
+          <tbody ref={tableBody}>{rows.map(({m,screen})=>{
+            const logos=marketAssetsFor(m).filter(token=>token.logo?.path);
+            const stale=now-m.timestamp>policy.maximumAgeSeconds||m.timestamp>now;
             const observed=new Date(m.timestamp*1000);
-            return <tr className="discovery-item" key={m.id}>
-              <th scope="row" className="market-name"><button type="button" className="market-link" onClick={()=>setActiveMarket(m.id)} aria-haspopup="dialog">
-                <span className={'protocol-icon '+m.kind}><MarketIcon aria-hidden="true"/></span>
-                <span><strong>{m.market}</strong><small>{m.venue} <span className="desktop-kind">· {kindLabel(m.kind)}</span></small>
-                  {m.withdrawable!==null && <small className="mobile-market-cash" aria-label="Available liquidity">{format(m.withdrawable,6,'USDC')}</small>}
-                </span><ChevronRight aria-hidden="true" />
+            const age=formatObservationAge(m.timestamp,now);
+            return <tr className="discovery-item" key={m.id} data-market-id={m.id}>
+              <th scope="row" className="market-name"><button type="button" className="market-link" onClick={()=>setActiveMarket(m.id)} aria-haspopup="dialog" aria-label={m.market+' · '+m.venue}>
+                <span><strong className="market-pair">{m.market.split('/').map((label,index)=>{
+                  const logo=logos.find(token=>token.symbol===label);
+                  return <span className="pair-token" key={index}>{index>0&&<span aria-hidden="true" className="pair-divider">/</span>}
+                    {logo&&<TokenIcon chainId={m.chainId} address={logo.address}/>} {label}</span>;
+                })}</strong><small>{kindLabel(m.kind)}</small>
+                  <span className="mobile-details">{m.venue}{m.withdrawable!==null&&<> · <Value>{amount(m.withdrawable)}</Value></>}</span></span>
               </button></th>
-              <td className="market-cash value" title={format(m.withdrawable,6,'USDC')}>{m.withdrawable===null?'—':format(m.withdrawable,6,'USDC')}</td>
-              <td className="market-rate value">{m.sampledSupplyAprBps===null?'—':percent(m.sampledSupplyAprBps)}</td>
-              <td className="market-age"><time dateTime={observed.toISOString()} title={observed.toLocaleString()}>{age>1440?Math.floor(age/1440)+'d ago':age>=60?Math.floor(age/60)+'h ago':age+'m ago'}</time></td>
-              <td className="market-status"><Status tone={marketTone(screen.status)}>{screen.status}</Status></td>
+              <td className="market-venue"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span></td>
+              {visibleColumns.some(c=>c.key==='cash')&&<td className="market-cash value"><EvidenceValue text={amount(m.withdrawable)}/></td>}
+              {visibleColumns.some(c=>c.key==='apr')&&<td className="market-rate value"><EvidenceValue text={percent(m.sampledSupplyAprBps)}/></td>}
+              <td className="market-age"><time title={observed.toLocaleString()} dateTime={observed.toISOString()}>{age}</time>{stale&&<span className="stale-label">Stale</span>}</td>
+              <td className="market-status"><Status tone={tone(screen.status)}>{screen.status}</Status>
+                <time className="mobile-age" title={observed.toLocaleString()} dateTime={observed.toISOString()}>{stale?'Stale · ':''}{age}</time></td>
             </tr>;
-          })}</tbody>
-        </table></div> : <Empty title="No matching markets"><button className="button secondary" onClick={()=>{setSearch('');setCategory('');setEligibility('');}}>Clear filters</button></Empty>}
-        <div className="market-footer"><span>{compact?Math.min(rows.length,5):rows.length} of {opportunities.length} markets</span>
-          {compact?<a className="text-button" href="#markets">View market explorer <ChevronRight aria-hidden="true"/></a>:
-            <span role="status">Proposed allocation {format(selected.toString(),6,'USDC')}.</span>}</div>
+          })}</tbody></table></div>:<Empty title="No matching markets"><button className="button secondary" onClick={()=>{setSearch('');setCategory('');setEligibility('');}}>Clear filters</button></Empty>}
+        <div className="market-footer"><span>{rows.length} of {observations.length} markets</span>
+          {compact?<a className="text-button" href="#markets">View all markets</a>:<span role="status">Screening size: {amount(selected.toString())}</span>}</div>
       </>}
-    {!compact && feed.data && <details className="venue-disclosure"><summary>Discovery venue coverage <span>{feed.data.venues.length} venues</span></summary>
-      <ul className="discovery-venues" aria-label="Discovery venue coverage">
-        {feed.data.venues.map(v=><li key={v.venue}>{v.venue}<span>{v.status}</span></li>)}</ul></details>}
-    {detail && <MarketDetails {...detail} riskOnly={riskOnly} horizonDays={policy.horizonDays} onClose={()=>setActiveMarket(undefined)}/>}
+    {!compact&&Boolean(feed.data?.venues.length)&&<details className="venue-disclosure"><summary>Monitored protocols <span>{feed.data!.venues.length} venues</span></summary>
+      <ul className="discovery-venues" aria-label="Discovery venue coverage">{feed.data!.venues.map(v=><li key={v.venue}>
+        <span className="asset-inline"><ProtocolIcon venue={v.venue} chainId={99901}/>{v.venue}</span><span>{v.status}</span></li>)}</ul></details>}
+    {detail&&<MarketDetails {...detail} horizonDays={policy.horizonDays} onClose={()=>setActiveMarket(undefined)}/>}
   </section>;
 }
 
-function MarketDetails({ m, screen, riskOnly, horizonDays, onClose }: {
-  m:Opportunity;screen:ReturnType<typeof classifyOpportunity>;riskOnly:boolean;horizonDays:number;onClose:()=>void;
-}) {
+function EvidenceValue({text}:{text:string}) {
+  return text==='Unavailable'?<span className="missing-value" title="Unavailable"><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></span>:<Value>{text}</Value>;
+}
+
+function MarketDetails({m,screen,horizonDays,onClose}:{m:Opportunity;screen:ReturnType<typeof classifyOpportunity>;horizonDays:number;onClose:()=>void}) {
+  const tokens=marketAssetsFor(m);
+  const source=sourceLink(m.source);
   return <Dialog title={m.venue+' · '+m.market} kind="detail-drawer" onClose={onClose}>
-    <div className="detail-heading"><Status tone={marketTone(screen.status)}>{screen.status}</Status>
-      <p>{kindLabel(m.kind)} · Block <code>{m.block}</code> · {new Date(m.timestamp*1000).toLocaleString()}</p></div>
+    <div className="detail-heading">
+      <Status tone={tone(screen.status)}>{screen.status}</Status>
+      <div className="asset-inline detail-assets"><ProtocolIcon venue={m.venue} chainId={m.chainId} describeMissing/>
+        {tokens.map(token=><TokenIcon key={token.address} chainId={m.chainId} address={token.address} describeMissing/>)}</div>
+      <p>{kindLabel(m.kind)} · Block <code>{m.block}</code><br/>{new Date(m.timestamp*1000).toLocaleString()}</p>
+      {source&&<a className="text-button" href={source} target="_blank" rel="noreferrer">Deployment and data source</a>}
+    </div>
     <h3>Eligibility evidence</h3><ul className="risk-reasons">{screen.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
-      {!riskOnly && <dl>
-        {m.kind==='lending'? <>
-          <dt>Supplied</dt><dd>{format(m.supplied,6,'USDC')}</dd><dt>Borrowed</dt><dd>{format(m.borrowed,6,'USDC')}</dd>
-          <dt>Cash bound</dt><dd>{format(m.withdrawable,6,'USDC')}</dd><dt>Utilization</dt><dd>{percent(m.utilizationBps)}</dd>
-          <dt>Indicative supply APR</dt><dd>{percent(m.sampledSupplyAprBps)}</dd>
-          <dt>Borrow interest booked in window</dt><dd>{format(m.accruedInterest,6,'USDC')}</dd>
-          <dt>Realized bad debt in window</dt><dd>{format(m.realizedBadDebt,6,'USDC')}</dd>
-        </>:<>
-          <dt>USDC trading volume in window</dt><dd>{format(m.volume,6,'USDC')}</dd><dt>Swaps</dt><dd>{m.swaps??'Unavailable'}</dd>
-          <dt>In-range liquidity (raw)</dt><dd>{m.activeLiquidity??'Unavailable'}</dd>
-          <dt>USDC quote size</dt><dd>{format(m.fill?.input,6,'USDC')}</dd>
-          <dt>Indicative output</dt><dd>{format(m.fill?.output,18,'WHYPE')}</dd>
-          <dt>Output deviation</dt><dd>{percent(m.fill?.slippageBps??null)}</dd>
-          <dt>Swap simulation gas units</dt><dd>{m.fill?.gasUnits??'Unavailable'}</dd>
-        </>}
-        <dt>Required withdrawal liquidity</dt><dd>{format(screen.requiredWithdrawalUSDC,6,'USDC')}</dd>
-        <dt>Estimated {horizonDays}-day net return</dt><dd>{format(screen.expectedNetUSDC,6,'USDC')}</dd>
-      </dl>}
-      <dl><dt>{m.kind==='lending'?'Market oracle':'Pool observation'}</dt><dd>{m.oracleReadable===null?'Unavailable':m.oracleReadable?'Readable':'Unavailable'}</dd>
-        {m.owner && <><dt>Market owner</dt><dd className="allow-wrap">{m.owner}</dd></>}
-        <dt>Current RPC gas quote</dt><dd>{format(m.gasPriceWei,18,'HYPE per gas')}</dd></dl>
-      <p>{m.liquidationRisk}</p><p>Events sampled from block {m.fromBlock}. Pool quotes can be partial fills. Independent pricing and unwind evidence determine eligibility.</p>
-      <p>{m.kind==='lending' && m.venue==='Kinlend' ? 'Experimental USDC supply and redemption have been exercised on a Mainnet fork. Production approval is pending.' :
-        m.kind==='liquidity' ? 'Position fees, impermanent loss, and rebalancing and reward conversion costs are unavailable.' : ''}</p>
-      {!riskOnly && m.kind==='lending' && <MarketHistory market={m} />}
+    <dl>{m.kind==='lending'?<>
+      <dt>Market supplied</dt><dd>{amount(m.supplied)}</dd><dt>Market borrowed</dt><dd>{amount(m.borrowed)}</dd>
+      <dt>Available liquidity observed</dt><dd>{amount(m.withdrawable)}</dd><dt>Utilization</dt><dd>{percent(m.utilizationBps)}</dd>
+      <dt>Indicative supply APR</dt><dd>{percent(m.sampledSupplyAprBps)}</dd>
+      <dt>Borrow interest in window</dt><dd>{amount(m.accruedInterest)}</dd><dt>Bad debt in window</dt><dd>{amount(m.realizedBadDebt)}</dd>
+    </>:<>
+      <dt>USDC trading volume in window</dt><dd>{amount(m.volume)}</dd><dt>Swap count in window</dt><dd>{m.swaps??'Unavailable'}</dd>
+      {m.fill&&<><dt>Simulated USDC quote size</dt><dd>{amount(m.fill.input)}</dd><dt>Indicative output</dt><dd>{amount(m.fill.output,18,'WHYPE')}</dd>
+        <dt>Output deviation</dt><dd>{percent(m.fill.slippageBps)}</dd><dt>Simulation gas units</dt><dd>{m.fill.gasUnits??'Unavailable'}</dd></>}
+    </>}
+      <dt>Required withdrawal liquidity</dt><dd>{amount(screen.requiredWithdrawalUSDC)}</dd>
+      <dt>Estimated {horizonDays}-day net return</dt><dd>{screen.expectedNetUSDC?.startsWith('-')?'-'+amount(screen.expectedNetUSDC.slice(1)):amount(screen.expectedNetUSDC)}</dd>
+      <dt>RPC gas quote at observation</dt><dd className="asset-inline detail-value"><TokenIcon chainId={m.chainId} address={null}/>{amount(m.gasPriceWei,18,'HYPE per gas')}</dd>
+    </dl>
+    <p>{m.liquidationRisk} Events sampled from block {m.fromBlock}.</p>
+    {m.kind==='lending'&&<MarketHistory market={m}/>}
   </Dialog>;
 }

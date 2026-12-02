@@ -11,22 +11,21 @@ test('public beta stays read-only and contains the market and risk views', async
   });
   await page.setViewportSize({ width:360,height:800 });
   await page.goto(origin + '/?mode=local#landing');
-  const release = page.getByLabel('Public release status');
-  await expect(release).toContainText('Public Beta');
-  await expect(release).toContainText('Mainnet Read-Only');
-  await expect(release).toContainText('Production Deposits Disabled');
+  await expect(page.getByText('Public Beta',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Vault creation, deposits, and strategy allocation are currently unavailable.',{exact:false})).toHaveCount(1);
   await expect(page.getByRole('button', { name:'Connect wallet' })).toHaveCount(0);
   await expect(page.getByRole('link', { name:'Source code', exact:true }).first()).toHaveAttribute('href','https://github.com/BoperEly/elysium-vault');
   const manifest = await request.get(origin + '/local.json');
   expect(manifest.headers()['content-type']).not.toContain('application/json');
   await page.goto(origin + '/?mode=local#create');
-  await expect(page.getByRole('button', { name:'Review vault creation' })).toBeDisabled();
+  await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
+  await expect(page.getByRole('button', { name:'Review vault creation' })).toHaveCount(0);
   await page.goto(origin + '/#strategies');
-  await expect(page.getByRole('heading', { name:'Market discovery' })).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Strategy eligibility' })).toBeVisible();
   await expect(page.getByLabel('Discovery venue coverage')).toContainText('Kinlend');
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto(origin + '/#security');
-  await expect(page.getByRole('heading', { name:'Strategy risk dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Strategy review' })).toBeVisible();
   await expect(page.getByText('The current application has not received an independent security audit.', { exact:false })).toBeVisible();
 });
 
@@ -48,7 +47,7 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
   page.on('request', sent => {
     if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(sent.url()).hostname)) loopbackRequests.push(sent.url());
   });
-  const loaded = await page.goto(origin + '/#landing');
+  const loaded = await page.goto(origin + '/#overview');
   expect(loaded?.ok()).toBe(true);
   expect(loaded?.headers()['content-security-policy']).toContain('frame-ancestors');
   await expect(page.locator('.side-status')).toContainText('RPC connected');
@@ -65,7 +64,7 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
     await gate;
     await route.abort('failed');
   });
-  await page.goto(origin + '/#strategies');
+  await page.goto(origin + '/?recovery=1#strategies');
   await expect(page.getByText('Loading market evidence…')).toBeVisible();
   release();
   await expect(page.getByText('Live discovery is unavailable.', { exact:false })).toBeVisible();
@@ -75,18 +74,18 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
   expect(loopbackRequests).toEqual([]);
 });
 
-test('phase 6 beta screens the selected allocation and explains historical evidence', async ({ page }) => {
+test('published build screens the selected allocation and explains historical evidence', async ({ page }) => {
   const origin = process.env.PUBLIC_BETA_URL;
-  test.skip(!origin, 'Provide the Phase 6 beta origin');
+  test.skip(!origin, 'Provide the published redesign origin');
   await page.setViewportSize({ width:360,height:800 });
   await page.goto(origin + '/#strategies');
   await page.getByLabel('Compare allocation size').selectOption({label:'25 USDC'});
-  await expect(page.getByText('Proposed allocation 25 USDC.')).toBeVisible();
-  await page.locator('.discovery-item').getByRole('button',{name:/^WHYPE\/USDC Kinlend/}).click();
+  await expect(page.getByText('Screening size: 25 USDC')).toBeVisible();
+  await page.locator('.discovery-item').getByRole('button',{name:'WHYPE/USDC · Kinlend'}).click();
   const kinlend = page.getByRole('dialog',{name:'Kinlend · WHYPE/USDC'});
   await expect(kinlend.locator('dt:has-text("Required withdrawal liquidity") + dd')).toHaveText('50 USDC');
   await expect(kinlend.locator('dt:has-text("30-day net return") + dd')).toHaveText('Unavailable');
-  await kinlend.getByText('Historical supply APR and market observations').click();
-  await expect(kinlend.getByText('Market-level event windows can overlap.', {exact:false})).toBeVisible();
+  await kinlend.getByText('Historical observations',{exact:true}).click();
+  await expect(kinlend.getByText('Borrow-interest windows can overlap.', {exact:false})).toBeVisible();
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(360);
 });
