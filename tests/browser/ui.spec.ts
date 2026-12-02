@@ -4,7 +4,7 @@ import mainnet from '../../deployments/mainnet.json' with { type: 'json' };
 test('landing, dashboard and strategy states navigate on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 842 });
   await page.goto('/');
-  await expect(page.getByText('Your assets.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Intelligent capital. Absolute control.'})).toBeVisible();
   await page.getByRole('link', { name: 'Open dashboard' }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByText('Net APY')).toBeVisible();

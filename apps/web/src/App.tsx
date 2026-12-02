@@ -3,11 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useConnect, useConnection, useConnectors, useDisconnect, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi';
 import { erc20Abi, encodeFunctionData, formatUnits, isAddress, keccak256, parseAbi, zeroAddress, type Address, type Hex, type Hash } from 'viem';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowRight, ArrowUpRight, CirclePlus, Fingerprint, LockKeyhole, ShieldCheck, Wallet } from 'lucide-react';
 import { developmentChainId, localDeployment, mainnet } from '@elysium/config';
 import { parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
 import type { Protocol } from '@elysium/shared';
 import { releaseMode, testnetChain, testnetAssets, testnetDeployment } from './release';
 import { verifyTestnetAsset } from '../../../packages/config/src/testnet-assets';
+import { Landing } from './Landing';
+import { Dialog, Empty, ReleaseLabels, Skeleton, Status } from './Ui';
+import { NetworkStatus, pageTitle, Workspace } from './Workspace';
 const LendingMarkets=lazy(()=>import('./LendingMarkets').then(m=>({default:m.LendingMarkets})));
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 import protocolData from '../../../deployments/protocols.json';
@@ -26,20 +30,20 @@ const releaseAbi=parseAbi(['function reviewer() view returns (address)','functio
   'function cap(address) view returns (uint256)','function guardian() view returns (address)','function paused() view returns (bool)']);
 const brand = import.meta.env.VITE_BRAND_NAME || 'Elysium Vault';
 const protocols = protocolData as Protocol[];
-const groups = [
-  { title: 'Workspace', pages: [['overview', 'Overview', '▦'], ['explore', 'Explore vaults', '◇'], ['vaults', 'My vaults', '▤'], ['create', 'Create vault', '+']] },
-  { title: 'Intelligence', pages: [['strategies', 'Strategies', '◎'], ['analytics', 'Analytics', '⌁'], ['history', 'Transaction history', '↔']] },
-  { title: 'Resources', pages: [['security', 'Security & risk', '⬡'], ['docs', 'Documentation', '≡'], ['settings', 'Settings', '⚙']] },
-];
-const titles = Object.fromEntries(groups.flatMap(group => group.pages.map(([id, title]) => [id, title])));
+const descriptions: Record<string,string> = {
+  overview:'Inspect vault positions, confirmed activity and Elysium network evidence.',
+  vaults:'One owner-controlled vault per wallet and deposit asset.', explore:'Inspect the available personal vault for each supported asset.',
+  create:'Choose an asset and review the immutable owner before creating a vault.', fund:'Review available balances, token approvals and withdrawals.',
+  strategies:'Review market eligibility and the requirements for production allocation.', markets:'Explore observed rates, market cash and pricing evidence.',
+  analytics:'Track position marks and confirmed vault performance by asset.', history:'Review confirmed vault events in the latest 2,000 blocks.',
+  security:'Understand who can move assets, pause deposits and unwind positions.',
+  emergency:'Recover available assets and review the risks of closing an active position.',
+  docs:'Network settings, custody workflows and direct withdrawal instructions.', settings:'Manage network status and vault executor permissions.',
+};
 const getRoute = () => window.location.hash.slice(1) || 'landing';
 const short = (value: string) => value.slice(0, 6) + '…' + value.slice(-4);
 const errorText = (error: unknown) => error && typeof error === 'object' && 'shortMessage' in error
   ? String(error.shortMessage) : error instanceof Error ? error.message : 'Operation failed.';
-
-function Glyph({ children }: { children: ReactNode }) {
-  return <span aria-hidden="true" className="glyph">{children}</span>;
-}
 
 export function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="metric"><span>{label}</span><strong>{value}</strong>{hint && <small>{hint}</small>}</div>;
@@ -74,7 +78,7 @@ export function App() {
       setRoute(getRoute());
       setMenu(false);
       setConfirm(null);
-      document.querySelector('main')?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', listener);
     return () => window.removeEventListener('hashchange', listener);
@@ -363,6 +367,7 @@ export function App() {
     {switchChain.error && <div role="alert" className="notice warn">{errorText(switchChain.error)}</div>}
     {vault.error && <div role="alert" className="notice warn">{errorText(vault.error)}</div>}
   </>;
+  const networkStatus = <NetworkStatus online={online} stale={Boolean(network.data?.stale)} block={network.data?.number} lastUpdate={lastUpdate} />;
 
   const history = records.data ?? [];
   const metrics = <div className="metrics">
@@ -375,50 +380,74 @@ export function App() {
     <Metric label="Unrealized PnL" value={showAmount(vault.data?.position[0] ? vault.data.position[2] : undefined)} />
     <Metric label="Net APY" value="—" hint="Requires an active strategy and measured history" />
   </div>;
-  const chart = <section className="panel chart" aria-label="Net deposit history"><div className="panel-title"><div><h2>Net deposit history</h2><p>Deposits and withdrawals in the latest 2,000 blocks</p></div><span className="pill">{asset.symbol}</span></div>
-    {records.isError ? <div className="empty">History unavailable. <button className="text-button" onClick={() => void records.refetch()}>Retry</button></div> :
+  const chart = <section className="panel chart" aria-label="Net deposit history"><div className="section-heading"><div><h2>Net deposit history</h2><p>Deposits and withdrawals in the latest 2,000 blocks</p></div><span className="pill">{asset.symbol}</span></div>
+    {records.isError ? <Empty title="History unavailable" error><button className="text-button" onClick={() => void records.refetch()}>Retry</button></Empty> :
+      records.isFetching && !records.data ? <Skeleton label="Loading confirmed activity…" /> :
       history.length ? <ResponsiveContainer width="100%" height={245}><AreaChart data={history} margin={{ top: 18, left: 0, right: 16, bottom: 8 }}>
-        <XAxis dataKey="block" tick={{ fill: '#8fa49a', fontSize: 11 }} minTickGap={32} /><YAxis tick={{ fill: '#8fa49a', fontSize: 11 }} />
-        <Tooltip contentStyle={{ background: '#141E1A', border: '1px solid #33473e' }} />
-        <Area name={'Net flow · ' + asset.symbol} type="monotone" dataKey="value" stroke="#83e8bd" fill="#29493c" />
-      </AreaChart></ResponsiveContainer> : <div className="empty"><span className="empty-icon"><Glyph>⌁</Glyph></span><strong>No vault activity to chart</strong><p>Confirmed deposits and withdrawals will appear here.</p></div>}
+        <XAxis dataKey="block" tick={{ fill: 'var(--muted)', fontSize: 11 }} minTickGap={32} /><YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} />
+        <Tooltip contentStyle={{ background: 'var(--elevated)', border: '1px solid var(--border)' }} />
+        <Area name={'Net flow · ' + asset.symbol} type="monotone" dataKey="value" stroke="var(--accent-hover)" fill="var(--selected)" />
+      </AreaChart></ResponsiveContainer> : <Empty title="No vault activity to chart">
+        {betaMode?'Personal vault balances and history are unavailable in the read-only beta.':'Confirmed deposits and withdrawals will appear here.'}</Empty>}
+  </section>;
+  const activityTable = (limit?:number) => <div className="table-frame" tabIndex={0} role="region" aria-label="Confirmed vault events"><table>
+    <thead><tr><th scope="col">Event</th><th scope="col">Amount</th><th scope="col">Block</th><th scope="col">Transaction</th></tr></thead>
+    <tbody>{[...history].reverse().slice(0,limit ?? history.length).map(row=><tr key={row.hash+String(row.index)}>
+      <th scope="row">{row.executor?(row.executor===zeroAddress?'Executor revoked':'Executor authorized'):row.event}</th>
+      <td className="value">{showAmount(row.amount)}</td><td className="mono">{row.block}</td><td><code title={row.hash}>{short(row.hash)}</code></td>
+    </tr>)}</tbody></table></div>;
+  const markets = (compact=false) => <Suspense fallback={<Skeleton label="Loading market analytics…"/>}><YieldDiscovery compact={compact}/></Suspense>;
+  const protocolList = <section className="protocol-list" aria-label="Protocol availability">
+    <div className="section-heading"><div><h2>Protocol availability</h2><p>Deployment evidence and pending strategy requirements.</p></div></div>
+    {protocols.map(protocol=><details className="protocol" key={protocol.name}><summary><span><strong>{protocol.name}</strong><small>{protocol.deployment}</small></span><Status tone="warn">Disabled</Status></summary>
+      <p>{protocol.oracle}</p><p>{protocol.withdrawal}</p>
+      {protocol.abiSource && <a className="text-button" href={protocol.abiSource} target="_blank" rel="noreferrer">Deployment source <ArrowUpRight aria-hidden="true"/></a>}
+    </details>)}
   </section>;
 
   let body: ReactNode;
-  if (route === 'landing') body = <>
-    <section className="hero"><div className="hero-emblem" aria-hidden="true"><i /><i /><i /><span>◇</span></div>
-      <div className="hero-copy"><span className="eyebrow"><i /> KINETIQ ELYSIUM</span><h1>Your assets.<br /><em>Your vault.</em></h1>
-      <p>Owner-controlled personal vaults for USDC and wrapped HYPE. See what is idle, what is allocated, and what you can withdraw.</p>
-      <div className="actions"><a className="button primary" href="#overview">Open dashboard <Glyph>↗</Glyph></a><a className="button secondary" href="#security">Security & risk</a></div></div>
-    </section>
-    <section className="landing-grid"><Metric label="Supported deposit assets" value="USDC · WHYPE" hint={testnetMode?'Verified test assets':'Canonical Elysium assets'} />
-      <Metric label="Network" value={networkLabel} hint={online ? 'RPC connected' : 'Waiting for RPC'} />
-      <Metric label="Yield strategies" value="Disabled" hint="Pending integration review" /></section>
-    </>;
-  else if (route === 'overview' || route === 'analytics') body = <>
-    <div className="overview-head"><p>Inspect balances and confirmed activity by deposit asset.</p>{assetPicker()}</div>
-    {notice && <div className="notice">{notice}</div>}{metrics}{chart}
+  if (route === 'overview' || route === 'analytics') body = <>
+    <div className="overview-head"><h2 className="section-label">Vault balances</h2>{assetPicker()}</div>
+    {notice && <div className="notice"><LockKeyhole aria-hidden="true"/>{notice}</div>}{metrics}
+    {route === 'overview' ? <>
+      <div className="dashboard-grid">
+        <div>{chart}{!testnetMode && markets(true)}<section className="panel activity-panel"><div className="section-heading"><div><h2>Recent activity</h2><p>Confirmed vault events.</p></div><a className="text-button" href="#history">View activity <ArrowRight aria-hidden="true"/></a></div>
+          {records.isError?<Empty title="Activity unavailable" error/>:history.length?activityTable(4):<Empty title="No confirmed activity"/>}</section></div>
+        <aside className="dashboard-aside" aria-label="Vault and network summary">
+          <section><h2>Position status</h2><dl>
+            <dt>Personal vault</dt><dd>{vault.data?'Verified':betaMode?'Read-only beta':'Unavailable'}</dd>
+            <dt>Asset</dt><dd>{asset.symbol}</dd><dt>Strategies</dt><dd><Status tone="warn">Disabled</Status></dd>
+          </dl><a className="text-button" href="#vaults">My vaults <ArrowRight aria-hidden="true"/></a></section>
+          <section><h2>Network</h2>{networkStatus}<a className="text-button" href="#settings">Network settings <ArrowRight aria-hidden="true"/></a></section>
+          <section><h2>Protocol availability</h2><p>Review deployment sources and strategy eligibility before relying on market rates.</p>
+            <a className="text-button" href="#strategies">Explore strategies <ArrowRight aria-hidden="true"/></a></section>
+        </aside>
+      </div>
+    </>:chart}
     {route === 'analytics' && <section className="panel chart"><h2>Realized strategy performance</h2>
       <p>Net realized proceeds minus cost and assessed fees across position events in the latest 2,000 blocks.</p>
       {performance.isError ? <div className="empty">Strategy history unavailable. <button className="text-button" onClick={() => void performance.refetch()}>Retry strategy history</button></div> :
         performance.isFetching && performance.data === undefined && vault.data ? <p role="status">Loading confirmed strategy events…</p> : performance.data?.length ?
         <ResponsiveContainer width="100%" height={245}><AreaChart data={performance.data}>
-          <XAxis dataKey="block" /><YAxis /><Tooltip /><Area dataKey="pnl" name={'Realized ' + asset.symbol} stroke="#83e8bd" fill="#29493c" />
+          <XAxis dataKey="block" /><YAxis /><Tooltip contentStyle={{background:'var(--elevated)',border:'1px solid var(--border)'}}/><Area dataKey="pnl" name={'Realized ' + asset.symbol} stroke="var(--accent-hover)" fill="var(--selected)" />
         </AreaChart></ResponsiveContainer> : <div className="empty">No realized strategy events in this window.</div>}
     </section>}
-    {route === 'overview' && <div className="panel link-panel"><div><h2>Protocol availability</h2><p>Verified contract deployments and current strategy status.</p></div><a className="button secondary" href="#strategies">Explore strategies <Glyph>↗</Glyph></a></div>}
     </>;
-  else if (route === 'explore' || route === 'vaults') body = <><div className="notice">{notice || (testnetMode
-    ? 'Each wallet has one vault per test asset on Elysium Testnet.' : 'Each wallet has one vault per deposit asset on the local fork.')}</div>
-    <div className="overview-head"><p>Personal vaults</p>{assetPicker()}</div>
-    <section className="panel link-panel"><div><h2>{asset.symbol} personal vault</h2><p>{vault.data?.address ?? 'No vault address is available for this wallet and asset.'}</p></div>
-      {vault.data ? <a className="button primary" href="#fund">Deposit or withdraw</a> : <a className="button secondary" href="#create">Create vault</a>}</section>
+  else if (route === 'explore' || route === 'vaults') body = <><div className="overview-head"><p>{notice || 'Select an asset to inspect its vault.'}</p>{assetPicker()}</div>
+    <section className="panel vault-panel"><div className="section-heading"><div><h2>Personal vaults</h2><p>Custody and balances for the selected asset.</p></div>
+      <a className="button secondary" href="#create"><CirclePlus aria-hidden="true"/> Create vault</a></div>
+      <div className="vault-row"><span className="protocol-icon"><Wallet aria-hidden="true"/></span><div><strong>{asset.symbol} personal vault</strong>
+        <p className={vault.data?'mono':undefined}>{vault.data?.address ?? 'No vault address available for this wallet and asset.'}</p></div>
+        <Status tone={vault.data?'good':'neutral'}>{vault.data?'Verified':'Unavailable'}</Status>
+        {vault.data && <a className="button primary" href="#fund">Deposit or withdraw</a>}</div>
+    </section><div className="action-strip"><a className="text-button" href="#history">Transaction history <ArrowRight aria-hidden="true"/></a>
+      <a className="text-button" href="#emergency">Emergency withdrawal <ArrowRight aria-hidden="true"/></a></div>
     </>;
   else if (route === 'create') body = <section className="panel form-panel"><h2>Open a personal vault</h2><p>Create one vault for the selected asset. The connected address becomes its immutable owner.</p>
     {notice && <div className="notice">{notice}</div>}{assetPicker()}
     <button className="button primary" disabled={!ready || pending || Boolean(vault.data) || vault.isFetching} onClick={() => setConfirm('create')}>Review vault creation</button>
     {vault.data && <a className="text-button" href="#fund">Manage existing vault</a>}</section>;
-  else if (route === 'fund') body = <section className="panel form-panel"><h2>Manage availability</h2><p>{vault.data?.address ?? notice ?? 'Select a vault.'}</p>{assetPicker()}
+  else if (route === 'fund') body = <section className="panel form-panel"><h2>Deposit or withdraw assets</h2><p className={vault.data?'mono':undefined}>{vault.data?.address || notice || 'Select an asset with an existing vault.'}</p>{assetPicker()}
     <form onSubmit={previewFunding}>
       <label className="field">Operation<select aria-label="Operation" value={action} onChange={event => {
         const next = event.target.value;
@@ -426,24 +455,24 @@ export function App() {
       }}><option value="deposit">Deposit</option><option value="withdraw">Withdraw</option><option value="all">Withdraw all</option></select></label>
       {action !== 'all' && <label className="field">Amount<input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0.00" /></label>}
       {asset.symbol === 'WHYPE' && <label className="check"><input type="checkbox" checked={native} onChange={event => setNative(event.target.checked)} /> Use native HYPE</label>}
-      <p>Available to withdraw {showAmount(vault.data?.available)}</p>
+      <p className="form-balance">Available to withdraw {showAmount(vault.data?.available)}</p>
       {testnetMode && registryPause.data===true && <p role="status">Deposits are paused. The owner can still withdraw idle test assets.</p>}
       <button className="button primary" disabled={!ready || !vault.data || pending || (action==='deposit' && depositBlocked)}>Review transaction</button>
-    </form></section>;
-  else if (route === 'strategies' && testnetMode) body = <div className="notice">Yield strategies are disabled on testnet. Verified deposits remain idle.</div>;
-  else if (route === 'strategies') body = <><div className="notice">Production strategies are disabled. The experimental Kinlend supply adapter is available for fork testing.</div>
-    <Suspense fallback={<p>Loading market analytics…</p>}><YieldDiscovery /><LendingMarkets /></Suspense><section className="protocol-list">{protocols.map(protocol => <article className="panel protocol" key={protocol.name}>
-      <div className="panel-title"><div><h2>{protocol.name}</h2><p>{protocol.deployment}</p></div><span className="pill">Disabled</span></div>
-      <p>{protocol.oracle}</p><p>{protocol.withdrawal}</p>
-      {protocol.abiSource && <a className="text-button" href={protocol.abiSource} target="_blank" rel="noreferrer">Deployment source ↗</a>}
-    </article>)}</section></>;
-  else if (route === 'history') body = <><div className="overview-head"><p>Confirmed vault events in the latest 2,000 blocks.</p>{assetPicker()}</div>
-    <section className="panel">{history.length ? <div className="history"><table><thead><tr><th>Event</th><th>Amount</th><th>Block</th><th>Transaction</th></tr></thead>
-      <tbody>{[...history].reverse().map(row => <tr key={row.hash + String(row.index)}><td>{row.executor ? (row.executor===zeroAddress?'Executor revoked':'Executor authorized') : row.event}</td><td>{showAmount(row.amount)}</td><td>{row.block}</td><td title={row.hash}>{short(row.hash)}</td></tr>)}</tbody></table></div> :
-      <div className="empty">{records.isError ? 'History unavailable.' : 'No confirmed activity for this vault.'}</div>}</section></>;
+    </form><a className="text-button" href="#history">Transaction history <ArrowRight aria-hidden="true"/></a></section>;
+  else if ((route === 'strategies' || route === 'markets') && testnetMode) body = <div className="notice">Yield strategies are disabled on testnet. Verified deposits remain idle.</div>;
+  else if (route === 'strategies' || route === 'markets') body = <>
+    <nav className="page-tabs" aria-label="Market views"><a href="#markets" aria-current={route==='markets'?'page':undefined}>Market explorer</a>
+      <a href="#strategies" aria-current={route==='strategies'?'page':undefined}>Strategy research</a></nav>
+    {route==='strategies' && <div className="notice warn"><ShieldCheck aria-hidden="true"/>Production strategies are disabled. The experimental Kinlend supply adapter is available for fork testing.</div>}
+    {markets()}<Suspense fallback={<Skeleton label="Loading lending evidence…" />}><LendingMarkets /></Suspense>
+    {route==='strategies' && protocolList}</>;
+  else if (route === 'history') body = <><div className="overview-head"><p>Confirm the selected asset before reviewing activity.</p>{assetPicker()}</div>
+    <section className="panel activity-panel"><div className="section-heading"><div><h2>Transaction history</h2><p>Deposits, withdrawals and recorded permission changes.</p></div><span className="pill">{asset.symbol}</span></div>
+      {records.isError?<Empty title="History unavailable" error><button className="text-button" onClick={()=>void records.refetch()}>Retry history</button></Empty>:
+        records.isFetching&&!records.data?<Skeleton label="Loading confirmed activity…"/>:history.length?activityTable():<Empty title="No confirmed activity for this vault">Confirmed events will appear here when a vault is available.</Empty>}</section></>;
   else if (route === 'security') body = <><section className="panel prose"><h2>Custody and strategy risk</h2>
     <p>Only the owner can withdraw. The guardian can pause deposits and new allocations. The factory has no custody of vault balances. A vault remains subject to the deposit token’s controls, and liquidity positions can lose money or become illiquid.</p>
-    <p>Allocation stays disabled until price checks, withdrawal liquidity and adapter security are independently reviewed. The current application has not received an independent security audit.</p><a className="text-button" href="#emergency">Emergency withdrawal</a></section><Suspense fallback={<p>Loading risk dashboard…</p>}><YieldDiscovery riskOnly /></Suspense></>;
+    <p>Allocation stays disabled until price checks, withdrawal liquidity and adapter security are independently reviewed. The current application has not received an independent security audit.</p><a className="text-button" href="#emergency">Emergency withdrawal <ArrowRight aria-hidden="true"/></a></section><Suspense fallback={<Skeleton label="Loading risk dashboard…"/>}><YieldDiscovery riskOnly /></Suspense></>;
   else if (route === 'docs') body = <section className="panel prose">{betaMode ? <><h2>Using the public beta</h2><p>Explore blocks, protocol deployments, market observations and screening decisions on Elysium Mainnet. The strategy and risk pages show the source and age of the samples.</p></> : testnetMode ? <><h2>Using Elysium Testnet</h2><p>Use a dedicated wallet on chain 99801. Vault creation becomes available after the approved testnet deployment is verified. The native asset of the test network is test HYPE.</p></> : <><h2>Start with a local fork</h2><p>Run the deployment commands in the repository README. Connect a dedicated development wallet to chain 31337 and create a personal vault. For WHYPE, select native HYPE to wrap on deposit or unwrap on withdrawal.</p></>}
     <h2>Withdraw directly</h2><p>Use the verified vault address, immutable owner and vault ABI. Call withdraw with an amount in base units or withdrawAll after the position is closed. The boolean parameter selects native unwrapping for a WHYPE vault.</p>
     <a className="text-button" href="https://elysium.kinetiq.xyz/docs/connecting-to-elysium" target="_blank" rel="noreferrer">Kinetiq network documentation ↗</a></section>;
@@ -474,23 +503,25 @@ export function App() {
     (action === 'all' ? 'Withdraw all available ' + (native ? 'HYPE' : asset.symbol) : (action === 'deposit' ? 'Deposit ' : 'Withdraw ') + amount + ' ' + (native ? 'HYPE' : asset.symbol)) +
     (action === 'deposit' && !native ? '. Your wallet may also request an exact-token allowance.' : '.');
 
-  return <div className="shell">
-    <header className="topbar"><a href="#landing" className="brand"><span className="brandmark" aria-hidden="true">◇</span>{brand}</a>
-      <div className="top-actions"><span className="pill network"><i className={online ? 'online' : ''} />{networkLabel}</span>{walletActions}
-        <button className="button secondary menu" aria-expanded={menu} aria-label="Toggle navigation" onClick={() => setMenu(!menu)}>☰</button></div></header>
-    <aside className={'sidebar ' + (menu ? 'open' : '')}><nav aria-label="Primary">{groups.map(group => <div className="nav-group" key={group.title}><h2>{group.title}</h2>
-      {group.pages.map(([id, title, icon]) => <a key={id} className={route === id || (route === 'fund' && id === 'vaults') ? 'active' : ''} href={'#' + id} aria-current={route === id ? 'page' : undefined}><Glyph>{icon}</Glyph>{title}</a>)}</div>)}</nav>
-      <div className="side-status"><span><i className={online ? 'online' : ''} />{online ? 'RPC connected' : 'RPC unavailable'}</span><small>Block {online ? network.data.number?.toLocaleString() : '—'}</small><small>Updated {lastUpdate}</small></div></aside>
-    <main>
-      {route !== 'landing' && <div className="page-heading"><span className="eyebrow">ELYSIUM VAULT</span><h1>{route === 'fund' ? 'Deposit & withdraw' : route === 'emergency' ? 'Emergency withdrawal' : titles[route] ?? 'Page unavailable'}</h1></div>}
-      {betaMode && <div className="release-labels" aria-label="Public release status"><span>Public Beta</span><span>Mainnet Read-Only</span><span>Production Deposits Disabled</span></div>}
-      {testnetMode && <div className="notice" aria-label="Testnet release status"><strong>TESTNET · TEST ASSETS ONLY</strong> · No yield. {testnetDeployment ? 'Use a dedicated test wallet.' : 'Vault deployment is awaiting approval.'}</div>}
-      {status}{body}
-      {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}{uncertain && <button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}</section>}
-      {confirm && <section className="panel preview" aria-label="Transaction preview"><h2>Transaction preview</h2><p>{preview}</p><p>Chain {chainId} · {testnetMode ? "Test HYPE gas only" : "Local development gas only"}</p>
-        <div className="actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button>
-          <button className="button primary" disabled={!ready || pending} onClick={() => void execute()}>Simulate and sign</button></div></section>}
-      <footer><span>{brand}</span><a href={repo}>Public source repository</a></footer>
-    </main>
-  </div>;
+  const releaseNotice = testnetMode && <div className="notice" aria-label="Testnet release status"><strong>TESTNET · TEST ASSETS ONLY</strong> · No yield. {testnetDeployment ? 'Use a dedicated test wallet.' : 'Vault deployment is awaiting approval.'}</div>;
+  if (route === 'landing') return <Landing name={brand} repo={repo} beta={betaMode} network={networkStatus} status={<>{releaseNotice}{status}</>}
+    preview={testnetMode?<Empty title="Market discovery is available on Mainnet"><a className="text-button" href="#overview">Open testnet dashboard <ArrowRight aria-hidden="true"/></a></Empty>:markets(true)}/>;
+
+  const workflow = ['create','fund','settings','emergency'].includes(route);
+  return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions} network={networkStatus}>
+    <div className="page-heading"><div><h1>{pageTitle(route)}</h1>{descriptions[route]&&<p>{descriptions[route]}</p>}</div>{betaMode&&<ReleaseLabels/>}</div>
+    {releaseNotice}{status}
+    {workflow ? <div className="workflow-grid"><div>{body}</div><aside className="workflow-aside">
+      <Fingerprint aria-hidden="true"/><h2>{route==='settings'?'Permission boundaries':'Vault context'}</h2>
+      <dl><dt>Network</dt><dd>{networkLabel}</dd><dt>Chain ID</dt><dd className="mono">{chainId}</dd>
+        <dt>Asset</dt><dd>{asset.symbol}</dd><dt>Vault address</dt><dd className="mono" title={vault.data?.address}>{vault.data?short(vault.data.address):'Unavailable'}</dd></dl>
+      {route!=='emergency' && <a className="text-button" href="#security">Review custody rules <ArrowRight aria-hidden="true"/></a>}
+    </aside></div> : body}
+    {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}{uncertain && <button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}</section>}
+    {confirm && <Dialog title="Transaction preview" kind="transaction-dialog" onClose={()=>setConfirm(null)}>
+      <p>{preview}</p><div className="transaction-chain"><LockKeyhole aria-hidden="true"/><span>Chain {chainId} · {testnetMode ? 'Test HYPE gas only' : 'Local development gas only'}</span></div>
+      <div className="actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button>
+        <button className="button primary" disabled={!ready || pending} onClick={() => void execute()}>Simulate and sign</button></div>
+    </Dialog>}
+  </Workspace>;
 }

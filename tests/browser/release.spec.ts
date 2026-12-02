@@ -82,8 +82,8 @@ test('phase 6 beta screens the selected allocation and explains historical evide
   await page.goto(origin + '/#strategies');
   await page.getByLabel('Compare allocation size').selectOption({label:'25 USDC'});
   await expect(page.getByText('Proposed allocation 25 USDC.')).toBeVisible();
-  const kinlend = page.locator('.discovery-item').filter({has:page.locator('summary').filter({hasText:'Kinlend · WHYPE/USDC'})});
-  await kinlend.locator('summary').first().click();
+  await page.locator('.discovery-item').getByRole('button',{name:/^WHYPE\/USDC Kinlend/}).click();
+  const kinlend = page.getByRole('dialog',{name:'Kinlend · WHYPE/USDC'});
   await expect(kinlend.locator('dt:has-text("Required withdrawal liquidity") + dd')).toHaveText('50 USDC');
   await expect(kinlend.locator('dt:has-text("30-day net return") + dd')).toHaveText('Unavailable');
   await kinlend.getByText('Historical supply APR and market observations').click();

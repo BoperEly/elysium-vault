@@ -6,7 +6,7 @@ import tailwind from '@tailwindcss/vite';
 
 const envDir = fileURLToPath(new URL('../../', import.meta.url));
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, envDir);
   const publicBeta = env.VITE_PUBLIC_BETA === '1';
   const testnetRelease = env.VITE_MODE === 'testnet';
@@ -30,6 +30,13 @@ export default defineConfig(({ mode }) => {
   ].join('\n');
   return {
   envDir,
+  server: command === 'serve' && process.env.ELYSIUM_PREVIEW_PROXY === '1' ? {
+    proxy: {
+      '^/discovery(?:/history)?(?:\\?|$)': {
+        target: 'https://elysium-vault-api.boperely-elysium.workers.dev', changeOrigin: true,
+      },
+    },
+  } : undefined,
   plugins: [react(), tailwind(), {
     name: 'loopback-deployment',
     configureServer(server) {
