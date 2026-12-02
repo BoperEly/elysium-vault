@@ -11,6 +11,7 @@ import { verifyTestnetAsset } from '../../../packages/config/src/testnet-assets'
 const LendingMarkets=lazy(()=>import('./LendingMarkets').then(m=>({default:m.LendingMarkets})));
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 import protocolData from '../../../deployments/protocols.json';
+import { LoadingSkeleton } from './design-system/components';
 
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
@@ -401,7 +402,7 @@ export function App() {
     {route === 'analytics' && <section className="panel chart"><h2>Realized strategy performance</h2>
       <p>Net realized proceeds minus cost and assessed fees across position events in the latest 2,000 blocks.</p>
       {performance.isError ? <div className="empty">Strategy history unavailable. <button className="text-button" onClick={() => void performance.refetch()}>Retry strategy history</button></div> :
-        performance.isFetching && performance.data === undefined && vault.data ? <p role="status">Loading confirmed strategy events…</p> : performance.data?.length ?
+        performance.isFetching && performance.data === undefined && vault.data ? <LoadingSkeleton lines={3} label="Loading confirmed strategy events" /> : performance.data?.length ?
         <ResponsiveContainer width="100%" height={245}><AreaChart data={performance.data}>
           <XAxis dataKey="block" /><YAxis /><Tooltip /><Area dataKey="pnl" name={'Realized ' + asset.symbol} stroke="#83e8bd" fill="#29493c" />
         </AreaChart></ResponsiveContainer> : <div className="empty">No realized strategy events in this window.</div>}
@@ -492,5 +493,12 @@ export function App() {
           <button className="button primary" disabled={!ready || pending} onClick={() => void execute()}>Simulate and sign</button></div></section>}
       <footer><span>{brand}</span><a href={repo}>Public source repository</a></footer>
     </main>
+    <nav className="bottom-nav" aria-label="Primary mobile"><nav>
+      <a href="#overview" aria-current={route === 'overview' ? 'page' : undefined}>Overview</a>
+      <a href="#explore" aria-current={route === 'explore' ? 'page' : undefined}>Explore</a>
+      <a href="#vaults" aria-current={route === 'vaults' || route === 'fund' ? 'page' : undefined}>Vaults</a>
+      <a href="#analytics" aria-current={route === 'analytics' ? 'page' : undefined}>Analytics</a>
+      <a href="#history" aria-current={route === 'history' ? 'page' : undefined}>History</a>
+    </nav></nav>
   </div>;
 }
