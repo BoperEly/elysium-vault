@@ -23,5 +23,12 @@ https://ethereum.org/assets/
 https://ethereum.org/terms-of-use/
 https://creativecommons.org/licenses/by/4.0/
 
+The monochrome SpaceX X mark identifies the equity referenced by EQSPCX.
+SpaceX artwork derived from the Falcon 1 press kit via Wikimedia Commons,
+which lists the vector as public domain. The mark is scaled uniformly and
+cropped to fit a black tile. SpaceX retains trademark rights.
+https://commons.wikimedia.org/wiki/File:SpaceX-Logo-Xonly.svg
+https://www.spacex.com/trademark
+
 Third-party artwork retains its respective ownership and terms. Its presence
 does not indicate endorsement or affiliation.
