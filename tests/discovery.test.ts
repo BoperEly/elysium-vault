@@ -36,6 +36,19 @@ it('bounds config and rotates over each verified venue',()=>{
   expect(presentDiscovery([item],policy,5001).opportunities[0].productionEnabled).toBe(false);
 });
 
+it('sizes the withdrawal buffer and withholds net for stale or unpriced evidence',()=>{
+  const smaller = classifyOpportunity(item,{...policy,allocation:25_000_000n},5001);
+  expect(smaller.requiredWithdrawalUSDC).toBe('50000000');
+  expect(smaller.expectedNetUSDC).toBe('2739');
+  const larger = classifyOpportunity(item,{...policy,allocation:2_001_000_000n},5001);
+  expect(larger.status).toBe('Insufficient liquidity');
+  expect(classifyOpportunity(item,policy,10000).expectedNetUSDC).toBeNull();
+  const dex = classifyOpportunity({...item,kind:'liquidity',fill:{input:'100000000',output:'1',slippageBps:1,gasUnits:'150000'}},
+    {...policy,allocation:25_000_000n},5001);
+  expect(dex.reasons).toContain('There is no quote for this allocation size.');
+  expect(dex.expectedNetUSDC).toBeNull();
+});
+
 it('keeps the public build and unapproved manifests out of signing paths',()=>{
   expect(releaseMode(undefined,false,'elysium.pages.dev')).toBe('beta');
   expect(releaseMode('local',false,'localhost')).toBe('beta');

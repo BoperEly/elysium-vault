@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatUnits } from 'viem';
-import type { Eligibility, Opportunity } from '../../../packages/shared/src/discovery';
+import { classifyOpportunity, defaultDiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
 
-type Result = { opportunities:(Opportunity & {status:Eligibility;reasons:string[];expectedNetUSDC:string|null})[];
-  policy:{allocation:string}; venues:{venue:string;status:string}[]; monitoringConfigured:boolean };
+type Result = { opportunities:Opportunity[];
+  policy:{allocation:string;withdrawalBufferBps:number;maxUtilizationBps:number;maxSlippageBps:number;
+    horizonDays:number;maximumAgeSeconds:number;executionCost:string|null}; venues:{venue:string;status:string}[] };
 const loopback = ['localhost','127.0.0.1'];
 const localBrowser = loopback.includes(window.location.hostname);
 const api = import.meta.env.VITE_DISCOVERY_API || (import.meta.env.DEV && localBrowser
@@ -34,17 +35,22 @@ function MarketHistory({market}:{market:Opportunity}) {
   });
   const rows=history.data?.flatMap(sample=>{
     const observation=sample.observations.find(row=>row.id===market.id);
-    return observation?[{block:sample.block,at:sample.observedAt,apr:observation.sampledSupplyAprBps}]:[];
+    return observation?[{block:sample.block,at:sample.observedAt,observation}]:[];
   });
-  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Historical supply APR samples</summary>
+  return <details onToggle={event=>setOpen(event.currentTarget.open)}><summary>Historical supply APR and market observations</summary>
     {open && (history.isPending?<p role="status">Loading history…</p>:history.isError?<p role="status">History is unavailable.</p>:
-      !rows?.length?<p>No historical samples for this market yet.</p>:<ul>{rows.map(row=><li key={row.block}>
-        <time dateTime={new Date(row.at*1000).toISOString()}>{new Date(row.at*1000).toLocaleString()}</time> · Block {row.block} · {percent(row.apr)}
-      </li>)}</ul>)}
+      !rows?.length?<p>No historical samples for this market yet.</p>:<>
+        <p>Market-level event windows can overlap. These samples do not measure personal vault earnings.</p>
+        <ul>{rows.map(({block,at,observation})=><li key={block}>
+          <time dateTime={new Date(at*1000).toISOString()}>{new Date(at*1000).toLocaleString()}</time> · Block {block}
+          {' · APR '+percent(observation.sampledSupplyAprBps)+' · Cash '+format(observation.withdrawable,6,'USDC')}
+          {' · Booked interest '+format(observation.accruedInterest,6,'USDC')+' · Bad debt '+format(observation.realizedBadDebt,6,'USDC')}
+        </li>)}</ul></>)}
   </details>;
 }
 
 export function YieldDiscovery({riskOnly=false}:{riskOnly?:boolean}) {
+  const [allocation,setAllocation]=useState('');
   const feed=useQuery({
     queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30000,staleTime:15000,
     queryFn:async()=>{
@@ -54,6 +60,12 @@ export function YieldDiscovery({riskOnly=false}:{riskOnly?:boolean}) {
       return data as Result;
     },
   });
+  const configured=feed.data?.policy;
+  const base=BigInt(configured?.allocation ?? defaultDiscoveryPolicy.allocation);
+  const selected=allocation ? BigInt(allocation) : base;
+  const policy={...defaultDiscoveryPolicy,...configured,allocation:selected,
+    executionCost:selected===base && configured?.executionCost ? BigInt(configured.executionCost) : null};
+  const now=Math.floor(Date.now()/1000);
 
   return <section className="panel discovery" aria-labelledby={riskOnly?'discovery-risk-title':'discovery-title'}>
     <div className="panel-title"><div><h2 id={riskOnly?'discovery-risk-title':'discovery-title'}>{riskOnly?'Strategy risk dashboard':'Market discovery'}</h2>
@@ -62,13 +74,22 @@ export function YieldDiscovery({riskOnly=false}:{riskOnly?:boolean}) {
     <div role="status">{!api ? 'A scheduled discovery endpoint has not been configured for this build.' : feed.isPending ? 'Loading market evidence…' :
       feed.isError ? <>Live discovery is unavailable. <button className="text-button" onClick={()=>void feed.refetch()}>Retry discovery</button></> :
       !feed.data?.opportunities.length ? 'No scheduled samples are available yet.' :
-        'Proposed allocation '+format(feed.data.policy.allocation,6,'USDC')+'.'}</div>
+        'Proposed allocation '+format(selected.toString(),6,'USDC')+'.'}</div>
+    {!riskOnly && !!feed.data?.opportunities.length && <label>Compare allocation size{' '}
+      <select value={allocation} onChange={event=>setAllocation(event.currentTarget.value)}>
+        <option value="">Monitoring size ({format(base.toString(),6,'USDC')})</option>
+        {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=>
+          <option value={String(BigInt(size)*1_000_000n)} key={size}>{size} USDC</option>)}
+      </select>
+    </label>}
     {feed.data && <ul className="discovery-venues" aria-label="Discovery venue coverage">
       {feed.data.venues.map(v=><li key={v.venue}>{v.venue}<span>{v.status}</span></li>)}</ul>}
-    {feed.data?.opportunities.map(m=><details className="discovery-item" key={m.id}>
-      <summary><span>{m.venue} · {m.market}</span><span className="pill">{m.status}</span></summary>
+    {feed.data?.opportunities.map(m=>{
+      const screen=classifyOpportunity(m,policy,now);
+      return <details className="discovery-item" key={m.id}>
+      <summary><span>{m.venue} · {m.market}</span><span className="pill">{screen.status}</span></summary>
       <p>Block {m.block} · {new Date(m.timestamp*1000).toISOString()}</p>
-      <ul>{m.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+      <ul>{screen.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
       {!riskOnly && <dl>
         {m.kind==='lending'? <>
           <dt>Supplied</dt><dd>{format(m.supplied,6,'USDC')}</dd><dt>Borrowed</dt><dd>{format(m.borrowed,6,'USDC')}</dd>
@@ -84,13 +105,16 @@ export function YieldDiscovery({riskOnly=false}:{riskOnly?:boolean}) {
           <dt>Output deviation</dt><dd>{percent(m.fill?.slippageBps??null)}</dd>
           <dt>Swap simulation gas units</dt><dd>{m.fill?.gasUnits??'Unavailable'}</dd>
         </>}
-        <dt>Estimated net return</dt><dd>{format(m.expectedNetUSDC,6,'USDC')}</dd>
+        <dt>Required withdrawal liquidity</dt><dd>{format(screen.requiredWithdrawalUSDC,6,'USDC')}</dd>
+        <dt>Estimated {policy.horizonDays}-day net return</dt><dd>{format(screen.expectedNetUSDC,6,'USDC')}</dd>
       </dl>}
       <dl><dt>{m.kind==='lending'?'Market oracle':'Pool observation'}</dt><dd>{m.oracleReadable===null?'Unavailable':m.oracleReadable?'Readable':'Unavailable'}</dd>
         {m.owner && <><dt>Market owner</dt><dd className="allow-wrap">{m.owner}</dd></>}
         <dt>Current RPC gas quote</dt><dd>{format(m.gasPriceWei,18,'HYPE per gas')}</dd></dl>
       <p>{m.liquidationRisk}</p><p>Events sampled from block {m.fromBlock}. Pool quotes can be partial fills. Independent pricing and unwind evidence determine eligibility.</p>
+      <p>{m.kind==='lending' && m.venue==='Kinlend' ? 'Experimental USDC supply and redemption have been exercised on a Mainnet fork. Production approval is pending.' :
+        m.kind==='liquidity' ? 'Position fees, impermanent loss, and rebalancing and reward conversion costs are unavailable.' : ''}</p>
       {!riskOnly && m.kind==='lending' && <MarketHistory market={m} />}
-    </details>)}
+    </details>;})}
   </section>;
 }

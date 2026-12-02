@@ -261,6 +261,53 @@ contract VaultTest {
         vault.allocate(1, 1, block.timestamp);
     }
 
+    function testExecutorPermissionIsBoundedSingleUseAndCanBeRevoked() external {
+        _deposit(100 ether);
+        _enable();
+        vm.prank(OWNER);
+        vault.authorizeAllocation(10 ether, 10 ether, uint64(block.timestamp));
+        vm.expectRevert(PersonalVault.AllocationPermissionUnavailable.selector);
+        vm.prank(BOT);
+        vault.allocate(11 ether, 11 ether, block.timestamp);
+        vm.expectRevert(PersonalVault.AllocationPermissionUnavailable.selector);
+        vm.prank(BOT);
+        vault.allocate(10 ether, 1 ether, block.timestamp);
+        vm.prank(BOT);
+        vault.allocate(10 ether, 10 ether, block.timestamp);
+        vm.prank(OWNER);
+        vault.exit(10 ether, block.timestamp);
+        vm.expectRevert(PersonalVault.AllocationPermissionUnavailable.selector);
+        vm.prank(BOT);
+        vault.allocate(10 ether, 10 ether, block.timestamp);
+        vm.prank(OWNER);
+        vault.authorizeAllocation(10 ether, 10 ether, uint64(block.timestamp));
+        vm.prank(OWNER);
+        vault.revokeAllocation();
+        vm.expectRevert(PersonalVault.AllocationPermissionUnavailable.selector);
+        vm.prank(BOT);
+        vault.allocate(10 ether, 10 ether, block.timestamp);
+    }
+
+    function testCompleteLossEmergencySettlementAndForcedNativeRecovery() external {
+        _deposit(100 ether);
+        _enable();
+        vm.prank(BOT);
+        vault.allocate(20 ether, 20 ether, block.timestamp);
+        adapter.setExit(0, false);
+        vm.prank(OWNER);
+        vault.emergencyExit(0, block.timestamp);
+        require(vault.realizedPnl() == -20 ether && vault.availableIdleAssets() == 80 ether);
+        require(vault.feeAccrued() == 0 && vault.executor() == address(0) && vault.approvedAdapter() == address(0));
+        vm.deal(address(vault), 1 ether);
+        uint256 beforeBalance = OWNER.balance;
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(BOT);
+        vault.recoverForcedNative();
+        vm.prank(OWNER);
+        vault.recoverForcedNative();
+        require(OWNER.balance == beforeBalance + 1 ether && vault.availableIdleAssets() == 80 ether);
+    }
+
     function testGuardianAndReviewerCannotControlOwnerFunds() external {
         address reviewer = address(0xC0DE);
         StrategyRegistry separated = new StrategyRegistry(address(this), reviewer);
@@ -406,7 +453,11 @@ contract VaultTest {
         require(vault.availableIdleAssets() == 85.9 ether);
         adapter.setExit(8_000, false);
         vm.prank(OWNER);
-        vault.emergencyExit(12 ether, block.timestamp);
+        vault.exitPartial(6 ether, 4.8 ether, block.timestamp);
+        require(vault.positionCost() == 9 ether && vault.realizedPnl() == -0.2 ether);
+        require(vault.availableIdleAssets() == 90.8 ether && vault.feeClaimable() == 0);
+        vm.prank(OWNER);
+        vault.emergencyExit(7.2 ether, block.timestamp);
         require(vault.realizedPnl() == -2 ether && vault.feeAccrued() == 0);
         require(vault.availableIdleAssets() == 98 ether);
     }
@@ -442,9 +493,13 @@ contract VaultTest {
         vault.approveAdapter(address(adapter));
         vm.prank(OWNER);
         vault.setExecutor(BOT);
+        vm.prank(OWNER);
+        vault.authorizeAllocation(10_000 ether, 1, uint64(block.timestamp));
     }
 
     function _roundTrip(uint256 amount, uint256 bps) private {
+        vm.prank(OWNER);
+        vault.authorizeAllocation(uint128(amount), amount, uint64(block.timestamp));
         vm.prank(BOT);
         vault.allocate(amount, amount, block.timestamp);
         adapter.setExit(bps, false);

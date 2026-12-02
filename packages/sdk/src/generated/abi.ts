@@ -572,6 +572,29 @@ export const personalVaultAbi = [
   },
   {
     "type": "function",
+    "name": "allocationPermission",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "maximumAssets",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "deadline",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "minimumUnits",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "approveAdapter",
     "inputs": [
       {
@@ -621,6 +644,29 @@ export const personalVaultAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "authorizeAllocation",
+    "inputs": [
+      {
+        "name": "maximumAssets",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "minimumUnits",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -920,6 +966,20 @@ export const personalVaultAbi = [
   },
   {
     "type": "function",
+    "name": "recoverForcedNative",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "revokeAllocation",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setExecutor",
     "inputs": [
       {
@@ -1028,6 +1088,49 @@ export const personalVaultAbi = [
   },
   {
     "type": "event",
+    "name": "AllocationAuthorized",
+    "inputs": [
+      {
+        "name": "executor",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "adapter",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "maximumAssets",
+        "type": "uint128",
+        "indexed": false,
+        "internalType": "uint128"
+      },
+      {
+        "name": "minimumUnits",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "AllocationRevoked",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Claimed",
     "inputs": [
       {
@@ -1117,6 +1220,19 @@ export const personalVaultAbi = [
   },
   {
     "type": "event",
+    "name": "ForcedNativeRecovered",
+    "inputs": [
+      {
+        "name": "assets",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "PartiallyExited",
     "inputs": [
       {
@@ -1164,6 +1280,11 @@ export const personalVaultAbi = [
       }
     ],
     "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "AllocationPermissionUnavailable",
+    "inputs": []
   },
   {
     "type": "error",

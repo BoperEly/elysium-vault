@@ -29,6 +29,7 @@ contract PersonalVault is ReentrancyGuard {
     error NativeTransferFailed();
     error ChainRestricted();
     error InsufficientFeeLiquidity();
+    error AllocationPermissionUnavailable();
 
     address public immutable owner;
     IERC20 public immutable asset;
@@ -47,7 +48,14 @@ contract PersonalVault is ReentrancyGuard {
     int256 public grossRealizedPnl;
     uint256 public feeAccrued;
     uint256 public feeClaimable;
-    uint256 private pendingFeeBase;
+
+    struct AllocationPermission {
+        uint128 maximumAssets;
+        uint64 deadline;
+        uint256 minimumUnits;
+    }
+
+    AllocationPermission public allocationPermission;
 
     constructor(
         address owner_,
@@ -99,7 +107,7 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function _pendingFeeReserve() private view returns (uint256) {
-        return Math.mulDiv(pendingFeeBase, feeBps, 10_000, Math.Rounding.Ceil);
+        return activeAdapter == address(0) ? 0 : _unassessedFee();
     }
 
     function claimFees() external nonReentrant {
@@ -134,14 +142,36 @@ contract PersonalVault is ReentrancyGuard {
     }
 
     function setExecutor(address next) external onlyOwner nonReentrant {
+        delete allocationPermission;
         executor = next;
         emit ExecutorSet(next);
     }
 
     function approveAdapter(address adapter) external onlyOwner nonReentrant {
         if (adapter != address(0) && !strategies.enabled(adapter, address(asset))) revert StrategyUnavailable();
+        delete allocationPermission;
         approvedAdapter = adapter;
         emit AdapterSet(adapter);
+    }
+
+    function authorizeAllocation(uint128 maximumAssets, uint256 minimumUnits, uint64 deadline)
+        external
+        onlyOwner
+        nonReentrant
+    {
+        if (block.chainid == 99901 || block.chainid == 99801) revert ChainRestricted();
+        if (executor == address(0) || !strategies.enabled(approvedAdapter, address(asset))) {
+            revert AllocationPermissionUnavailable();
+        }
+        if (maximumAssets == 0 || minimumUnits == 0) revert InvalidAmount();
+        RiskManager.validateDeadline(deadline);
+        allocationPermission = AllocationPermission(maximumAssets, deadline, minimumUnits);
+        emit AllocationAuthorized(executor, approvedAdapter, maximumAssets, minimumUnits, deadline);
+    }
+
+    function revokeAllocation() external onlyOwner nonReentrant {
+        delete allocationPermission;
+        emit AllocationRevoked();
     }
 
     function deposit(uint256 amount) external onlyOwner nonReentrant {
@@ -177,6 +207,17 @@ contract PersonalVault is ReentrancyGuard {
         address adapter = approvedAdapter;
         if (activeAdapter != address(0) || !strategies.enabled(adapter, address(asset))) revert StrategyUnavailable();
         if (minimumUnits == 0) revert InvalidAmount();
+        if (msg.sender != owner) {
+            AllocationPermission memory permission = allocationPermission;
+            if (
+                amount > permission.maximumAssets || minimumUnits < permission.minimumUnits
+                    || deadline > permission.deadline
+            ) {
+                revert AllocationPermissionUnavailable();
+            }
+            delete allocationPermission;
+            emit AllocationRevoked();
+        }
 
         uint256 beforeBalance = idleAssets();
         RiskManager.validateAllocation(_availableIdleAssets(), amount);
@@ -214,14 +255,27 @@ contract PersonalVault is ReentrancyGuard {
         }
         int256 pnl = proceeds.toInt256() - cost.toInt256();
         grossRealizedPnl += pnl;
-        if (proceeds > cost) pendingFeeBase += proceeds - cost;
         positionUnits = remaining;
         positionCost -= cost;
         emit PartiallyExited(adapter, units, proceeds, pnl);
     }
 
     function emergencyExit(uint256 minimumAssets, uint256 deadline) external onlyOwner nonReentrant {
+        delete allocationPermission;
+        executor = address(0);
+        approvedAdapter = address(0);
+        emit AllocationRevoked();
+        emit ExecutorSet(address(0));
+        emit AdapterSet(address(0));
         _exit(minimumAssets, deadline);
+    }
+
+    function recoverForcedNative() external onlyOwner nonReentrant {
+        uint256 amount = address(this).balance;
+        if (amount == 0) revert InvalidAmount();
+        (bool success,) = owner.call{value: amount}("");
+        if (!success) revert NativeTransferFailed();
+        emit ForcedNativeRecovered(amount);
     }
 
     function claim(uint256 minimumAssets, uint256 deadline) external onlyOwner nonReentrant {
@@ -237,7 +291,6 @@ contract PersonalVault is ReentrancyGuard {
         }
         // Rewards settle in the deposit asset. Fee assessment waits until the position closes.
         grossRealizedPnl += proceeds.toInt256();
-        pendingFeeBase += proceeds;
         emit Claimed(adapter, proceeds);
     }
 
@@ -262,19 +315,21 @@ contract PersonalVault is ReentrancyGuard {
         activeAdapter = address(0);
         positionCost = 0;
         positionUnits = 0;
-        pendingFeeBase = 0;
         uint256 fee = _settleFee();
         emit Exited(adapter, proceeds, pnl, fee);
     }
 
     function _settleFee() private returns (uint256 fee) {
-        if (feeBps == 0 || grossRealizedPnl <= 0) return 0;
-        // Losses reduce the lifetime base. The fee already paid is never charged a second time.
-        uint256 target = Math.mulDiv(grossRealizedPnl.toUint256(), feeBps, 10_000);
-        if (target <= feeAccrued) return 0;
-        fee = target - feeAccrued;
-        feeAccrued = target;
+        fee = _unassessedFee();
+        feeAccrued += fee;
         feeClaimable += fee;
+    }
+
+    function _unassessedFee() private view returns (uint256) {
+        if (feeBps == 0 || grossRealizedPnl <= 0) return 0;
+        // The reserve only covers additional fees on lifetime realized net profit.
+        uint256 target = Math.mulDiv(grossRealizedPnl.toUint256(), feeBps, 10_000);
+        return target > feeAccrued ? target - feeAccrued : 0;
     }
 
     function _checkDeposit(uint256 idle, uint256 amount) private view {
@@ -321,6 +376,11 @@ contract PersonalVault is ReentrancyGuard {
     event Deposited(uint256 assets);
     event Withdrawn(uint256 assets, bool unwrapped);
     event ExecutorSet(address indexed executor);
+    event AllocationAuthorized(
+        address indexed executor, address indexed adapter, uint128 maximumAssets, uint256 minimumUnits, uint64 deadline
+    );
+    event AllocationRevoked();
+    event ForcedNativeRecovered(uint256 assets);
     event AdapterSet(address indexed adapter);
     event Allocated(address indexed adapter, uint256 assets, uint256 units);
     event Exited(address indexed adapter, uint256 proceeds, int256 realizedPnl, uint256 fee);

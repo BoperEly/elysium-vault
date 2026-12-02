@@ -74,3 +74,19 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
   await expect(page.locator('.discovery-item').first()).toBeVisible();
   expect(loopbackRequests).toEqual([]);
 });
+
+test('phase 6 beta screens the selected allocation and explains historical evidence', async ({ page }) => {
+  const origin = process.env.PUBLIC_BETA_URL;
+  test.skip(!origin, 'Provide the Phase 6 beta origin');
+  await page.setViewportSize({ width:360,height:800 });
+  await page.goto(origin + '/#strategies');
+  await page.getByLabel('Compare allocation size').selectOption({label:'25 USDC'});
+  await expect(page.getByText('Proposed allocation 25 USDC.')).toBeVisible();
+  const kinlend = page.locator('.discovery-item').filter({has:page.locator('summary').filter({hasText:'Kinlend · WHYPE/USDC'})});
+  await kinlend.locator('summary').first().click();
+  await expect(kinlend.locator('dt:has-text("Required withdrawal liquidity") + dd')).toHaveText('50 USDC');
+  await expect(kinlend.locator('dt:has-text("30-day net return") + dd')).toHaveText('Unavailable');
+  await kinlend.getByText('Historical supply APR and market observations').click();
+  await expect(kinlend.getByText('Market-level event windows can overlap.', {exact:false})).toBeVisible();
+  expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(360);
+});

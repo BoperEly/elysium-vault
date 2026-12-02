@@ -324,7 +324,13 @@ export function App() {
     event.preventDefault();
     if (!ready || !vault.data || (action==='deposit' && depositBlocked)) return;
     try {
-      if (action !== 'all') parseAmount(amount, asset.decimals);
+      if (action === 'withdraw' && parseAmount(amount, asset.decimals) > vault.data.available) {
+        throw Error('Amount exceeds available withdrawal liquidity.');
+      }
+      if (action === 'all' && (vault.data.activeAdapter !== zeroAddress || vault.data.available === 0n)) {
+        throw Error('Withdraw all requires a closed position and a positive available balance.');
+      }
+      if (action === 'deposit') parseAmount(amount, asset.decimals);
       setConfirm('fund');
     } catch (error) {
       setTransaction(errorText(error));
@@ -394,7 +400,8 @@ export function App() {
     {notice && <div className="notice">{notice}</div>}{metrics}{chart}
     {route === 'analytics' && <section className="panel chart"><h2>Realized strategy performance</h2>
       <p>Net realized proceeds minus cost and assessed fees across position events in the latest 2,000 blocks.</p>
-      {performance.isError ? <div className="empty">Strategy history unavailable.</div> : performance.data?.length ?
+      {performance.isError ? <div className="empty">Strategy history unavailable. <button className="text-button" onClick={() => void performance.refetch()}>Retry strategy history</button></div> :
+        performance.isFetching && performance.data === undefined && vault.data ? <p role="status">Loading confirmed strategy events…</p> : performance.data?.length ?
         <ResponsiveContainer width="100%" height={245}><AreaChart data={performance.data}>
           <XAxis dataKey="block" /><YAxis /><Tooltip /><Area dataKey="pnl" name={'Realized ' + asset.symbol} stroke="#83e8bd" fill="#29493c" />
         </AreaChart></ResponsiveContainer> : <div className="empty">No realized strategy events in this window.</div>}
@@ -424,7 +431,7 @@ export function App() {
       <button className="button primary" disabled={!ready || !vault.data || pending || (action==='deposit' && depositBlocked)}>Review transaction</button>
     </form></section>;
   else if (route === 'strategies' && testnetMode) body = <div className="notice">Yield strategies are disabled on testnet. Verified deposits remain idle.</div>;
-  else if (route === 'strategies') body = <><div className="notice">Yield strategies are disabled. Deposits on the local fork stay idle.</div>
+  else if (route === 'strategies') body = <><div className="notice">Production strategies are disabled. The experimental Kinlend supply adapter is available for fork testing.</div>
     <Suspense fallback={<p>Loading market analytics…</p>}><YieldDiscovery /><LendingMarkets /></Suspense><section className="protocol-list">{protocols.map(protocol => <article className="panel protocol" key={protocol.name}>
       <div className="panel-title"><div><h2>{protocol.name}</h2><p>{protocol.deployment}</p></div><span className="pill">Disabled</span></div>
       <p>{protocol.oracle}</p><p>{protocol.withdrawal}</p>
@@ -441,18 +448,18 @@ export function App() {
     <h2>Withdraw directly</h2><p>Use the verified vault address, immutable owner and vault ABI. Call withdraw with an amount in base units or withdrawAll after the position is closed. The boolean parameter selects native unwrapping for a WHYPE vault.</p>
     <a className="text-button" href="https://elysium.kinetiq.xyz/docs/connecting-to-elysium" target="_blank" rel="noreferrer">Kinetiq network documentation ↗</a></section>;
   else if (route === 'emergency') body = <section className="panel form-panel"><h2>Emergency withdrawal</h2>
-    <p>Idle funds can be withdrawn while deposits are paused. Review a strategy exit separately while a position is active.</p>{assetPicker()}
+    <p>Idle funds can be withdrawn while deposits are paused. An active position has a separate exit and depends on protocol liquidity.</p>{assetPicker()}
     <p>Available idle {showAmount(vault.data?.available)}</p>
     <a className="button secondary" href="#fund" onClick={() => setAction('withdraw')}>Withdraw available assets</a>
     {vault.data?.activeAdapter && vault.data.activeAdapter !== zeroAddress && <>
       <label className="field">Minimum strategy proceeds ({asset.symbol})<input inputMode="decimal" value={emergencyMinimum} onChange={e=>setEmergencyMinimum(e.target.value)} /></label>
-      <p>An emergency exit may realize a loss. A minimum of zero accepts any proceeds.</p>
+      <p>An emergency exit may realize a loss. A minimum of zero accepts any proceeds. A successful emergency exit also revokes the executor and approved adapter on the local development contract.</p>
       <button className="button secondary" disabled={!ready || pending || !emergencyMinimum.trim()} onClick={()=>setConfirm('emergency')}>Review strategy exit</button>
     </>}
   </section>;
   else if (route === 'settings') body = <section className="panel form-panel"><h2>Network and permissions</h2><p>{networkLabel} · Chain {chainId}</p>{assetPicker()}
     <p>Vault executor {vault.data ? vault.data.executor === zeroAddress ? 'Disabled' : vault.data.executor : 'Unavailable'}</p>
-    <p>The owner alone can withdraw, exit positions, or claim strategy rewards. Authorizing an executor grants no allocation rights on Elysium Testnet or Mainnet.</p>
+    <p>The owner alone can withdraw, exit positions, or claim strategy rewards. Local allocation requires a separate single-use on-chain permission with an amount cap, minimum shares and an expiry. Revoking or changing the executor clears that permission.</p>
     <label className="field">Executor address<input value={executorInput} onChange={e=>setExecutorInput(e.target.value)} placeholder="0x…" /></label>
     <button className="button secondary" disabled={!ready || !vault.data || !isAddress(executorInput.trim()) || executorInput.trim()===zeroAddress || pending}
       onClick={()=>setConfirm('authorize')}>Review executor authorization</button>

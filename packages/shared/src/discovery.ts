@@ -66,19 +66,22 @@ export function classifyOpportunity(row: Opportunity, policy: DiscoveryPolicy, n
   if (unavailable) reasons.push(row.unavailableReason || 'Evidence is stale or dated in the future.');
   const neededCash = (policy.allocation * BigInt(policy.withdrawalBufferBps) + 9999n) / 10000n;
   const availableDepth = row.withdrawable;
+  const quote = row.fill !== null && BigInt(row.fill.input) === policy.allocation ? row.fill : null;
   const thin = (availableDepth !== null && BigInt(availableDepth) < neededCash) ||
     (row.utilizationBps !== null && row.utilizationBps > policy.maxUtilizationBps) ||
-    (row.kind === 'liquidity' && row.fill !== null &&
-      (BigInt(row.fill.input) < policy.allocation || row.fill.slippageBps > policy.maxSlippageBps));
+    (row.kind === 'liquidity' && quote !== null && quote.slippageBps > policy.maxSlippageBps);
   if (thin) reasons.push('Observed cash, utilization or execution depth fails the allocation policy.');
   if (availableDepth === null) reasons.push('Executable liquidity has not been established.');
+  if (row.kind === 'liquidity' && !quote) reasons.push('There is no quote for this allocation size.');
   const unsafe = !row.independentPricing || row.oracleReadable === false;
   if (unsafe) reasons.push('A fresh independent price has not been qualified.');
   if (!row.securityReviewed) reasons.push('Deployment-specific independent security review is outstanding.');
-  const gross = row.sampledSupplyAprBps === null ? null :
+  const gross = row.kind !== 'lending' || row.sampledSupplyAprBps === null ? null :
     policy.allocation * BigInt(row.sampledSupplyAprBps) * BigInt(policy.horizonDays) / 3_650_000n;
-  const net = unsafe || gross === null || policy.executionCost === null ? null : gross - policy.executionCost;
-  if (net === null) reasons.push('Net return is unavailable without qualified pricing, a rate and execution cost.');
+  const net = unavailable || unsafe || gross === null || policy.executionCost === null ? null : gross - policy.executionCost;
+  if (net === null) reasons.push(row.kind === 'lending'
+    ? 'Net return requires a fresh market rate, independent pricing and complete execution costs.'
+    : 'Net return requires measured position fees, an independently priced unwind and loss estimates.');
   if (net !== null && net <= 0n) reasons.push('Expected return does not cover configured execution costs.');
   const status: Eligibility = unavailable ? 'Unavailable'
     : thin ? 'Insufficient liquidity'
@@ -87,5 +90,6 @@ export function classifyOpportunity(row: Opportunity, policy: DiscoveryPolicy, n
     : availableDepth === null || net === null ? 'Unavailable'
     : net <= 0n ? 'Negative expected net return'
     : 'Eligible for further review';
-  return { status, reasons, expectedNetUSDC: net?.toString() ?? null, productionEnabled:false as const };
+  return { status, reasons, requiredWithdrawalUSDC: neededCash.toString(),
+    expectedNetUSDC: net?.toString() ?? null, productionEnabled:false as const };
 }
