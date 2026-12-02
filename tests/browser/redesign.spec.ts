@@ -10,9 +10,7 @@ const publicApi = 'https://elysium-vault-api.boperely-elysium.workers.dev';
 test('workspace navigation and live market controls work with keyboard and pointer', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
   await page.setViewportSize({width:1440,height:1000});
-  const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
   await page.goto(preview+'/#overview');
-  const observations=(await (await live).json()).opportunities as {market:string;venue:string;withdrawable:string|null}[];
   await page.getByRole('button',{name:'Collapse sidebar'}).click();
   await expect(page.locator('.shell')).toHaveClass(/collapsed/);
   await page.getByRole('button',{name:'Expand sidebar'}).click();
@@ -21,8 +19,10 @@ test('workspace navigation and live market controls work with keyboard and point
   const command=palette.getByRole('textbox',{name:'Find a page'});
   await expect(command).toBeFocused();
   await command.fill('Markets');
+  const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
   await command.press('Enter');
   await expect(page.getByRole('heading',{name:'Markets',exact:true})).toBeVisible();
+  const observations=(await (await live).json()).opportunities as {market:string;venue:string;withdrawable:string|null}[];
 
   const table=page.locator('.market-table');
   const search=page.getByRole('textbox',{name:'Search markets'});
@@ -31,11 +31,11 @@ test('workspace navigation and live market controls work with keyboard and point
   await expect(page.getByText('No matching markets')).toBeVisible();
   await page.getByRole('button',{name:'Clear filters'}).click();
   await search.fill('Kinlend');
-  const sort=table.getByRole('button',{name:'Available liquidity'});
+  const sort=table.getByRole('button',{name:'Market liquidity'});
   await sort.click();
-  await expect(table.locator('th[aria-sort=descending]')).toContainText('Available liquidity');
+  await expect(table.locator('th[aria-sort=descending]')).toContainText('Market liquidity');
   await sort.click();
-  await expect(table.locator('th[aria-sort=ascending]')).toContainText('Available liquidity');
+  await expect(table.locator('th[aria-sort=ascending]')).toContainText('Market liquidity');
   const statuses = page.getByRole('combobox',{name:'Eligibility filter'});
   const firstStatus=(await table.locator('tbody .status').first().innerText()).trim();
   await statuses.selectOption({label:firstStatus});
@@ -51,6 +51,8 @@ test('workspace navigation and live market controls work with keyboard and point
   const drawer=page.getByRole('dialog',{name:'Kinlend · WHYPE/USDC'});
   await expect(drawer.locator('dt:has-text("Available liquidity observed") + dd')).toHaveText(formatUnits(BigInt(source!.withdrawable!),6)+' USDC');
   await expect(drawer.locator('dt:has-text("Required withdrawal liquidity") + dd')).toHaveText('50 USDC');
+  await expect(drawer.getByText('Screening result',{exact:false})).toBeVisible();
+  await expect(drawer.locator('.risk-reasons li').first()).toBeVisible();
   await drawer.getByText('Historical observations',{exact:true}).click();
   await expect(drawer.locator('.market-history-list li').first()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -67,6 +69,47 @@ test('workspace navigation and live market controls work with keyboard and point
   await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Security & risk'}).click();
   await expect(page.getByRole('heading',{name:'Security & risk',exact:true})).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
+});
+
+test('vault product pages are separate from all live market pairs', async ({page}) => {
+  test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
+  for (const route of ['landing','explore','overview']) {
+    await page.goto(preview+'/#'+route);
+    const planned=page.getByRole('region',{name:'Planned Mainnet vaults'});
+    await expect(planned.getByRole('heading',{name:'USDC Vault'})).toBeVisible();
+    await expect(planned.getByRole('heading',{name:'HYPE Vault'})).toBeVisible();
+    await expect(planned.getByText('Planned · Deposits closed',{exact:true})).toHaveCount(2);
+    await expect(planned.locator('img.asset-icon')).toHaveCount(2);
+    await expect(page.locator('.market-table')).toHaveCount(0);
+  }
+  await expect(page.locator('.vault-figures dd')).toHaveText(['Unavailable','Unavailable','Unavailable']);
+  const nav=page.getByRole('navigation',{name:'Primary'});
+  await expect(nav.getByRole('link',{name:'Activity'})).toBeVisible();
+  const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
+  await nav.getByRole('link',{name:'Markets'}).click();
+  const data=await (await live).json();
+  expect(data.productionEnabled).toBe(false);
+  const table=page.locator('.market-table');
+  await expect(table.locator('tbody tr')).toHaveCount(data.opportunities.length);
+  for (const observed of data.opportunities) {
+    const match=table.locator(`[data-market-id="${observed.id}"]`);
+    await expect(match.locator('.pair-token .asset-icon')).toHaveCount(2);
+    await expect(match.locator('.market-venue')).toContainText(observed.venue);
+    await expect(match.locator('.market-status .status')).toHaveText(/^(Unavailable|Under review)$/);
+    if (observed.withdrawable!==null) await expect(match.locator('td.market-cash')).toHaveText(formatUnits(BigInt(observed.withdrawable),6)+' USDC');
+    if (observed.sampledSupplyAprBps!==null) await expect(match.locator('td.market-rate')).toHaveText((observed.sampledSupplyAprBps/100).toFixed(2)+'%');
+  }
+  await expect(table.getByRole('button',{name:'kHYPE/WHYPE · Aero'}).locator('.pair-token img')).toHaveCount(2);
+  await expect(table.getByRole('button',{name:'MONTRA/WHYPE · RamsesX'}).locator('.asset-icon.icon-unavailable')).toHaveAttribute('aria-label','Logo unavailable for Montra');
+  await expect(table.getByRole('button',{name:'WHYPE/USDC · Kinlend'}).locator('.pair-token img')).toHaveCount(2);
+  await expect(table.locator('.market-venue img[src="/assets/protocols/aero.svg"]')).toHaveCount(2);
+  await expect(table.locator('.market-venue img[src="/assets/protocols/ramses.svg"]')).toHaveCount(1);
+  await expect(table.locator('img').first()).toBeVisible();
+  await expect.poll(async()=>table.locator('img').evaluateAll(images=>images.every(image=>(image as HTMLImageElement).naturalWidth>0))).toBe(true);
+  await page.getByRole('link',{name:'Strategy & risk'}).click();
+  await expect(page.getByRole('heading',{name:'USDC lending'})).toBeVisible();
+  await expect(page.locator('.strategy-candidate').getByText('Kinlend',{exact:true})).toBeVisible();
+  await expect(page.locator('.market-table')).toHaveCount(0);
 });
 
 test('compiled public build stays read-only and recovers from discovery failure', async ({page,request}) => {
@@ -114,7 +157,7 @@ test('reduced motion keeps controls and evidence visible without entrance animat
   await expect(page.getByRole('heading',{level:1})).toBeVisible();
   expect(await page.getByRole('heading',{level:1}).evaluate(node=>getComputedStyle(node).animationName)).toBe('none');
   expect(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme)).toBe('light');
-  await expect(page.locator('.market-table tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('region',{name:'Planned Mainnet vaults'})).toBeVisible();
 });
 
 const routes={landing:'Your capital. Your control.',overview:'Overview',vaults:'My vaults',explore:'Explore vaults',create:'Create vault',
@@ -131,7 +174,7 @@ test('every redesign route fits desktop, tablet and mobile widths', async ({page
     for (const [route,title] of Object.entries(routes)) {
       await page.goto(preview+'/#'+route,{waitUntil:'domcontentloaded'});
       await expect(page.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
-      if (['landing','overview','markets','strategies'].includes(route)) {
+      if (route==='markets') {
         await expect(page.locator('.market-table tbody tr').first()).toBeVisible();
       }
       await page.evaluate(()=>document.fonts.ready);

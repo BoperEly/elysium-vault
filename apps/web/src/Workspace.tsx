@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, X,
+import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, Vault, X,
   PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { Brand, Dialog, Empty, IconButton, Status } from './Ui';
 
 type Page = {id:string; label:string; icon:LucideIcon};
 const groups: {label:string;pages:Page[]}[] = [
-  {label:'Workspace',pages:[{id:'overview',label:'Overview',icon:House},{id:'vaults',label:'My vaults',icon:Wallet},
-    {id:'strategies',label:'Strategies',icon:Layers3},{id:'markets',label:'Markets',icon:Compass},
-    {id:'analytics',label:'Analytics',icon:ChartNoAxesCombined},{id:'history',label:'Activity',icon:Activity}]},
+  {label:'Vaults',pages:[{id:'overview',label:'Overview',icon:House},{id:'explore',label:'Explore vaults',icon:Vault},
+    {id:'vaults',label:'My vaults',icon:Wallet},{id:'history',label:'Activity',icon:Activity},
+    {id:'analytics',label:'Analytics',icon:ChartNoAxesCombined}]},
+  {label:'Research',pages:[{id:'markets',label:'Markets',icon:Compass}]},
   {label:'Resources',pages:[{id:'security',label:'Security & risk',icon:ShieldCheck},{id:'docs',label:'Documentation',icon:BookOpen},
     {id:'settings',label:'Settings',icon:Settings}]},
 ];
 const shortcuts: Page[] = [...groups.flatMap(group=>group.pages),{id:'landing',label:'Home',icon:House},
-  {id:'explore',label:'Explore vaults',icon:Compass},{id:'create',label:'Create vault',icon:CirclePlus},
+  {id:'strategies',label:'Strategies',icon:Layers3},{id:'create',label:'Create vault',icon:CirclePlus},
   {id:'fund',label:'Deposit & withdraw',icon:SlidersHorizontal},{id:'emergency',label:'Emergency withdrawal',icon:ShieldCheck}];
-const parents: Record<string,string> = {explore:'vaults',create:'vaults',fund:'vaults',emergency:'security'};
-const privateRoutes=new Set(['history','analytics','settings','explore','create','fund','emergency']);
+const parents: Record<string,string> = {create:'vaults',fund:'vaults',strategies:'markets',emergency:'security'};
+const privateRoutes=new Set(['analytics','settings','create','fund','emergency']);
 export const pageTitle = (route:string) => shortcuts.find(page=>page.id===route)?.label ?? 'Page unavailable';
 
 export function NetworkStatus({ online, stale, block, lastUpdate }: {online:boolean;stale:boolean;block?:bigint;lastUpdate:string}) {

@@ -42,5 +42,7 @@ export function Dialog({ title, onClose, children, kind = '' }: {title:string;on
 }
 
 export function Brand({ name }: {name:string}) {
-  return <a href="#landing" className="brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/></span>{name}</a>;
+  return <a href="#landing" className="brand"><span className="brandmark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M17 6H7v12h10M7 12h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  </span>{name}</a>;
 }

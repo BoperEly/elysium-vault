@@ -20,14 +20,15 @@ test('landing, dashboard and strategy states navigate on narrow screens', async 
   await page.setViewportSize({ width: 390, height: 842 });
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Your capital. Your control.'})).toBeVisible();
-  await page.getByRole('link', { name: 'Open workspace' }).click();
+  await page.getByRole('link', { name: 'Open app' }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByRole('heading',{name:'Vault balances'})).toBeVisible();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await page.getByRole('link', { name: 'Strategies', exact: true }).click();
+  await page.getByRole('link', { name: 'Markets', exact: true }).click();
+  await page.getByRole('link', { name: 'Strategy & risk' }).click();
   await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible();
-  await expect(page.getByText('Strategy allocation is unavailable.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Strategy eligibility'})).toBeVisible();
+  await expect(page.getByText('Mainnet allocation is closed.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Vault strategy eligibility'})).toBeVisible();
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

@@ -7,19 +7,30 @@
       "representation": "USDC on Elysium"
     },
     "99901:native": {
-      "path": null, "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit",
-      "terms": "Use rights for the logo were not confirmed under the Hyper Foundation guidelines.", "attribution": "Hyper Foundation"
+      "path": "/assets/tokens/hype.svg", "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit",
+      "terms": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit/foundation-trademark-guidelines", "attribution": "HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation.",
+      "representation": "HYPE™ · Hyperliquid blob mark"
     },
     "99901:0xba876237b0f021a6c6d852d6c26e107997cc5e81": {
-      "path": null, "source": "https://elysium.kinetiq.xyz/docs/contract-addresses",
-      "terms": "Separate wrapped-token artwork and reuse rights were not confirmed.", "attribution": "WHYPE wraps HYPE"
+      "path": "/assets/tokens/hype.svg", "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit",
+      "terms": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit/foundation-trademark-guidelines", "attribution": "HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation.",
+      "representation": "WHYPE · Underlying HYPE™ mark"
     },
     "99901:0x248888d396a546a69a188f3deb476964e581e9d0": {
-      "path": null, "source": "https://kinetiq.xyz/", "terms": "Token artwork reuse rights were not confirmed.", "attribution": "Kinetiq"
+      "path": "/assets/tokens/khype.webp", "source": "https://kinetiq.xyz/assets/brand/tokens/khype-512.webp", "terms": "https://kinetiq.xyz/brand#token-icons", "attribution": "Kinetiq"
     },
     "99901:0xe45a355d9e9cad2ad85f2d03e3ee3102a036acf0": {
-      "path": null, "source": "https://kinetiq.xyz/", "terms": "Token artwork reuse rights were not confirmed.", "attribution": "Kinetiq"
-    }
+      "path": "/assets/tokens/kntq.webp", "source": "https://kinetiq.xyz/assets/brand/tokens/kntq-512.webp", "terms": "https://kinetiq.xyz/brand#token-icons", "attribution": "Kinetiq"
+    },
+    "99901:0x063f7cc5339f92a5fd7baf3d22233044fda1f327": {"path":null,"source":"https://montra.exchange/docs/montra/","terms":"Issuer registry and on-chain metadata exist. Artwork reuse and embedding permission unconfirmed.","attribution":"Montra"},
+    "99901:0xd12609ddb1cd18280c7c14fb2cb5091cfea37f2d": {"path":null,"source":"https://liquidv.xyz/","terms":"Issuer site and on-chain metadata exist. Artwork reuse and embedding permission unconfirmed.","attribution":"LiquidV"},
+    "99901:0x6d1523348ad84210ee51d08676618ff5dd2b2819": {"path":null,"source":"https://unseen.money/docs/token","terms":"Issuer verifies this address. Licensed token artwork unconfirmed.","attribution":"Unseen"},
+    "99901:0x7a66a75fe41bc26867c17fe1bc7d1c076ebd4ecd": {"path":null,"source":"https://hyperunit.xyz/","terms":"Licensed artwork for Unit Ethereum on Elysium unconfirmed.","attribution":"Unit"},
+    "99901:0x5ceff5c7316067b81b537a9ae011d6882f0a558a": {"path":null,"source":"https://www.eqxlabs.io/","terms":"Licensed artwork for the issuer's token unconfirmed.","attribution":"EQX"},
+    "99901:0x8264c91cedfe6cc078116083d5a3e198c16b1898": {"path":null,"source":"https://www.eqxlabs.io/","terms":"Licensed artwork for the issuer's token unconfirmed.","attribution":"EQX"},
+    "99901:0x7559191f12413d122493fe43de6d0b4544c6579f": {"path":null,"source":"https://www.eqxlabs.io/","terms":"Licensed artwork for the issuer's token unconfirmed.","attribution":"EQX"},
+    "99901:0x547a2a9c5af6e4372ead794e80eaf3f42dbbaaac": {"path":null,"source":"https://montra.exchange/","terms":"On-chain metadata exists. Artwork rights for this BLOB contract unconfirmed.","attribution":"Blob"},
+    "99901:0x49c08c6bb912f512a467a2973fb93cb2c91436de": {"path":null,"source":"https://scan.codex.io/elysium/address/0x49c08c6bb912f512a467a2973fb93cb2c91436de","terms":"Explorer artwork does not establish issuer permission.","attribution":"Iceberg"}
   },
   "protocols": {
     "Kinlend": {"path":null,"source":"https://github.com/kinlendfi/kinlend","terms":"No artwork redistribution permission found in the official repository.","attribution":"Kinlend"},
@@ -27,8 +38,8 @@
     "Uniswap V3": {"path":null,"source":"https://about.uniswap.org/","terms":"https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines","attribution":"Uniswap is a trademark of Uniswap Labs."},
     "Uniswap V4": {"path":null,"source":"https://about.uniswap.org/","terms":"https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines","attribution":"Uniswap is a trademark of Uniswap Labs."},
     "Nest": {"path":null,"source":"https://docs.marketlab.sh/providers-execution/nest","terms":"Issuer-approved artwork reuse was not confirmed.","attribution":"Nest"},
-    "RamsesX": {"path":null,"source":"https://github.com/RamsesExchange/ramses-v3-contracts","terms":"Artwork reuse rights were not confirmed.","attribution":"RamsesX"},
-    "Aero": {"path":null,"source":"https://aerodrome.finance/","terms":"Reuse rights for the Elysium venue mark were not confirmed.","attribution":"Aero"},
+    "RamsesX": {"path":"/assets/protocols/ramses.svg","source":"https://www.ramses.xyz/docs-assets/Ramses_Mediakit.zip","terms":"https://www.ramses.xyz/docs/mediakit","attribution":"Ramses media kit","representation":"Ramses wordmark · Elysium venue","wordmark":true},
+    "Aero": {"path":"/assets/protocols/aero.svg","source":"https://aero.xyz/brand-kit/aero-icon.svg","terms":"https://aero.xyz/brand/","attribution":"Aero brand kit"},
     "Synthra": {"path":null,"source":"https://docs.synthra.org/docs/contract-addresses#elysium-mainnet-99901","terms":"Artwork reuse rights were not confirmed.","attribution":"Synthra"},
     "Quotient": {"path":null,"source":"https://quotienthl.com/docs","terms":"Artwork reuse rights were not confirmed.","attribution":"Quotient"}
   }

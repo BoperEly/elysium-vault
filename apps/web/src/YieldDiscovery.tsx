@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatUnits } from 'viem';
-import { classifyOpportunity, defaultDiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
+import { classifyOpportunity, defaultDiscoveryPolicy, type DiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
 import { marketAssetsFor, ProtocolIcon, TokenIcon } from './AssetIcons';
 import { atomicValue, formatObservationAge, sourceLink, verifiedObservation } from './marketEvidence';
 import { Dialog, Empty, Skeleton, Status, Value } from './Ui';
@@ -17,7 +17,20 @@ const api=import.meta.env.VITE_DISCOVERY_API || (import.meta.env.DEV&&localBrows
 const amount=(value:string|null|undefined,decimals=6,unit='USDC')=>atomicValue(value)?formatUnits(BigInt(value),decimals)+' '+unit:'Unavailable';
 const percent=(value:number|null|undefined)=>typeof value==='number'?(value/100).toFixed(2)+'%':'Unavailable';
 const kindLabel=(kind:Opportunity['kind'])=>kind==='lending'?'Lending':'Liquidity pool';
-const tone=(status:string)=>status==='Eligible for further review'?'good':status==='Unavailable'?'neutral':'warn';
+type Screening = ReturnType<typeof classifyOpportunity>;
+function marketStatus(screen:Screening, market:Opportunity, stale:boolean) {
+  if (stale || market.unavailableReason) return 'Unavailable';
+  if (screen.status==='Insufficient liquidity' || screen.status==='Unsafe pricing' || screen.status==='Negative expected net return') return 'Unavailable';
+  return 'Under review';
+}
+
+function MarketPair({market,tokens}:{market:Opportunity;tokens:ReturnType<typeof marketAssetsFor>}) {
+  if (!tokens.length) return <span>{market.market}</span>;
+  return <span className="market-pair">{tokens.map((token,index)=><span className="pair-token" key={token.address??'native'}>
+    <TokenIcon chainId={market.chainId} address={token.address}/><span>{token.symbol}</span>
+    {index<tokens.length-1&&<span aria-hidden="true" className="pair-divider">/</span>}
+  </span>)}</span>;
+}
 
 async function readDiscovery(path:string) {
   const endpoint=new URL(path,api);
@@ -67,11 +80,11 @@ function MarketHistory({market}:{market:Opportunity}) {
 type SortKey='market'|'venue'|'cash'|'apr'|'age';
 const columns:{key:SortKey;label:string;style:string}[]=[
   {key:'market',label:'Market',style:'market-name'},{key:'venue',label:'Protocol',style:'market-venue'},
-  {key:'cash',label:'Available liquidity',style:'market-cash'},{key:'apr',label:'Indicative APR',style:'market-rate'},
+  {key:'cash',label:'Market liquidity',style:'market-cash'},{key:'apr',label:'Indicative APR',style:'market-rate'},
   {key:'age',label:'Observed',style:'market-age'},
 ];
-function sortValue(row:Opportunity,key:SortKey) {
-  if (key==='market') return row.market;
+function sortValue(row:Opportunity,name:string,key:SortKey) {
+  if (key==='market') return name;
   if (key==='venue') return row.venue;
   if (key==='cash') return row.withdrawable===null?null:BigInt(row.withdrawable);
   if (key==='apr') return row.sampledSupplyAprBps;
@@ -100,14 +113,14 @@ function useRowMotion(key:string) {
   return body;
 }
 
-export function YieldDiscovery({riskOnly=false,compact=false}:{riskOnly?:boolean;compact?:boolean}) {
+export function YieldDiscovery() {
   const id=useId();
   const [allocation,setAllocation]=useState('');
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [eligibility,setEligibility]=useState('');
   const [activeMarket,setActiveMarket]=useState<string>();
-  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>(compact?{key:'cash',ascending:false}:{key:'market',ascending:true});
+  const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>({key:'market',ascending:true});
   const feed=useQuery({queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30_000,staleTime:15_000,
     queryFn:async():Promise<Result>=>{
       const data=await readDiscovery('/discovery');
@@ -125,28 +138,33 @@ export function YieldDiscovery({riskOnly=false,compact=false}:{riskOnly?:boolean
   const selected=allocation?BigInt(allocation):base;
   const policy={...defaultDiscoveryPolicy,...configured,allocation:selected,executionCost:selected===base&&configured?.executionCost?BigInt(configured.executionCost):null};
   const now=Math.floor(Date.now()/1000);
-  const observations=(feed.data?.opportunities ?? []).map(m=>({m,screen:classifyOpportunity(m,policy,now)}));
-  const statuses=[...new Set(observations.map(row=>row.screen.status))].sort();
-  const filtered=observations.filter(({m,screen})=>(m.venue+' '+m.market).toLowerCase().includes(search.trim().toLowerCase()) &&
-    (!category||m.kind===category)&&(!eligibility||screen.status===eligibility)).sort(({m:a},{m:b})=>{
-      const left=sortValue(a,sort.key),right=sortValue(b,sort.key);
+  const observations=(feed.data?.opportunities ?? []).map(m=>{
+    const tokens=marketAssetsFor(m);
+    const name=tokens.length?tokens.map(token=>token.symbol).join('/'):m.market;
+    const screen=classifyOpportunity(m,policy,now);
+    const stale=now-m.timestamp>policy.maximumAgeSeconds||m.timestamp>now;
+    return {m,tokens,name,screen,stale,status:marketStatus(screen,m,stale)};
+  });
+  const statuses=[...new Set(observations.map(row=>row.status))].sort();
+  const rows=observations.filter(({m,name,status})=>(m.venue+' '+name+' '+m.market).toLowerCase().includes(search.trim().toLowerCase()) &&
+    (!category||m.kind===category)&&(!eligibility||status===eligibility)).sort((a,b)=>{
+      const left=sortValue(a.m,a.name,sort.key),right=sortValue(b.m,b.name,sort.key);
       if (left===null||right===null) return left===right?0:left===null?1:-1;
       const order=typeof left==='string'&&typeof right==='string'?left.localeCompare(right):left<right?-1:left>right?1:0;
       return sort.ascending?order:-order;
     });
-  const rows=compact?filtered.slice(0,5):filtered;
   const visibleColumns=columns.filter(column=>column.key!=='cash' || observations.some(row=>row.m.withdrawable!==null))
     .filter(column=>column.key!=='apr' || observations.some(row=>row.m.sampledSupplyAprBps!==null));
   const tableBody=useRowMotion(rows.map(row=>row.m.id).join('\n'));
   const detail=observations.find(row=>row.m.id===activeMarket);
 
   return <section className="discovery" aria-labelledby={id}>
-    <div className="section-heading"><div><h2 id={id} className={!riskOnly&&!compact?'sr-only':undefined}>{riskOnly?'Strategy eligibility':compact?'Market observations':'Market discovery'}</h2>
-      <p>{riskOnly?'Screening results for observed lending and liquidity markets.':'Liquidity and rates are observations from the listed protocols.'}</p></div></div>
+    <div className="section-heading market-intro"><div><h2 id={id} className="sr-only">External market discovery</h2>
+      <p>Observed liquidity and indicative rates from external protocols.</p></div><a className="text-button" href="#strategies">Strategy &amp; risk</a></div>
     {!api?<Empty title="Discovery endpoint unavailable"/>:feed.isPending?<Skeleton label="Loading market evidence…"/>:
       feed.isError?<Empty title="Live discovery is unavailable." error><button className="button secondary" onClick={()=>void feed.refetch()}>Retry discovery</button></Empty>:
       !observations.length?<Empty title="No verified market observations"/>:<>
-        {!compact&&<div className="market-toolbar">
+        <div className="market-toolbar">
           <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search markets" value={search} onChange={event=>setSearch(event.target.value)}/></label>
           <select aria-label="Strategy category" value={category} onChange={event=>setCategory(event.target.value)}>
             <option value="">All categories</option><option value="lending">Lending</option><option value="liquidity">Liquidity pools</option></select>
@@ -156,41 +174,36 @@ export function YieldDiscovery({riskOnly=false,compact=false}:{riskOnly?:boolean
             <option value="">Screening size · {amount(base.toString())}</option>
             {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=><option key={size} value={String(BigInt(size)*1_000_000n)}>{size} USDC</option>)}
           </select>
-        </div>}
+        </div>
         {rows.length?<div className="table-frame"><table className="market-table"><thead><tr>
           {visibleColumns.map(({key,label,style})=><th key={key} className={style} scope="col" aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):undefined}>
             <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'||key==='venue'})}>
               {label}{sort.key===key&&(sort.ascending?<ArrowUp aria-hidden="true"/>:<ArrowDown aria-hidden="true"/>)}</button></th>)}
           <th scope="col" className="market-status">Eligibility</th></tr></thead>
-          <tbody ref={tableBody}>{rows.map(({m,screen})=>{
-            const logos=marketAssetsFor(m).filter(token=>token.logo?.path);
-            const stale=now-m.timestamp>policy.maximumAgeSeconds||m.timestamp>now;
+          <tbody ref={tableBody}>{rows.map(({m,name,tokens,stale,status})=>{
             const observed=new Date(m.timestamp*1000);
             const age=formatObservationAge(m.timestamp,now);
             return <tr className="discovery-item" key={m.id} data-market-id={m.id}>
-              <th scope="row" className="market-name"><button type="button" className="market-link" onClick={()=>setActiveMarket(m.id)} aria-haspopup="dialog" aria-label={m.market+' · '+m.venue}>
-                <span><strong className="market-pair">{m.market.split('/').map((label,index)=>{
-                  const logo=logos.find(token=>token.symbol===label);
-                  return <span className="pair-token" key={index}>{index>0&&<span aria-hidden="true" className="pair-divider">/</span>}
-                    {logo&&<TokenIcon chainId={m.chainId} address={logo.address}/>} {label}</span>;
-                })}</strong><small>{kindLabel(m.kind)}</small>
-                  <span className="mobile-details">{m.venue}{m.withdrawable!==null&&<> · <Value>{amount(m.withdrawable)}</Value></>}</span></span>
+              <th scope="row" className="market-name"><button type="button" className="market-link" onClick={()=>setActiveMarket(m.id)} aria-haspopup="dialog" aria-label={name+' · '+m.venue}>
+                <span><strong><MarketPair market={m} tokens={tokens}/></strong><small>{m.market.endsWith(' proprietary quotes')?'Proprietary quotes':kindLabel(m.kind)}</small>
+                  <span className="mobile-details"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span>
+                    {m.withdrawable!==null&&<Value>{amount(m.withdrawable)}</Value>}</span></span>
               </button></th>
               <td className="market-venue"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span></td>
               {visibleColumns.some(c=>c.key==='cash')&&<td className="market-cash value"><EvidenceValue text={amount(m.withdrawable)}/></td>}
               {visibleColumns.some(c=>c.key==='apr')&&<td className="market-rate value"><EvidenceValue text={percent(m.sampledSupplyAprBps)}/></td>}
               <td className="market-age"><time title={observed.toLocaleString()} dateTime={observed.toISOString()}>{age}</time>{stale&&<span className="stale-label">Stale</span>}</td>
-              <td className="market-status"><Status tone={tone(screen.status)}>{screen.status}</Status>
+              <td className="market-status"><Status>{status}</Status>
                 <time className="mobile-age" title={observed.toLocaleString()} dateTime={observed.toISOString()}>{stale?'Stale · ':''}{age}</time></td>
             </tr>;
           })}</tbody></table></div>:<Empty title="No matching markets"><button className="button secondary" onClick={()=>{setSearch('');setCategory('');setEligibility('');}}>Clear filters</button></Empty>}
         <div className="market-footer"><span>{rows.length} of {observations.length} markets</span>
-          {compact?<a className="text-button" href="#markets">View all markets</a>:<span role="status">Screening size: {amount(selected.toString())}</span>}</div>
+          <span role="status">Screening size: {amount(selected.toString())}</span></div>
       </>}
-    {!compact&&Boolean(feed.data?.venues.length)&&<details className="venue-disclosure"><summary>Monitored protocols <span>{feed.data!.venues.length} venues</span></summary>
+    {Boolean(feed.data?.venues.length)&&<details className="venue-disclosure"><summary>Monitored protocols <span>{feed.data!.venues.length} venues</span></summary>
       <ul className="discovery-venues" aria-label="Discovery venue coverage">{feed.data!.venues.map(v=><li key={v.venue}>
         <span className="asset-inline"><ProtocolIcon venue={v.venue} chainId={99901}/>{v.venue}</span><span>{v.status}</span></li>)}</ul></details>}
-    {detail&&<MarketDetails {...detail} horizonDays={policy.horizonDays} onClose={()=>setActiveMarket(undefined)}/>}
+    {detail&&<MarketDetails {...detail} policy={policy} onClose={()=>setActiveMarket(undefined)}/>}
   </section>;
 }
 
@@ -198,18 +211,28 @@ function EvidenceValue({text}:{text:string}) {
   return text==='Unavailable'?<span className="missing-value" title="Unavailable"><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></span>:<Value>{text}</Value>;
 }
 
-function MarketDetails({m,screen,horizonDays,onClose}:{m:Opportunity;screen:ReturnType<typeof classifyOpportunity>;horizonDays:number;onClose:()=>void}) {
-  const tokens=marketAssetsFor(m);
+function MarketDetails({m,name,tokens,screen,status,policy,onClose}:{m:Opportunity;name:string;tokens:ReturnType<typeof marketAssetsFor>;
+  screen:Screening;status:string;policy:DiscoveryPolicy;onClose:()=>void}) {
   const source=sourceLink(m.source);
-  return <Dialog title={m.venue+' · '+m.market} kind="detail-drawer" onClose={onClose}>
+  const thresholds=[
+    m.withdrawable!==null&&BigInt(m.withdrawable)<BigInt(screen.requiredWithdrawalUSDC)&&
+      `Observed withdrawal cash is below ${amount(screen.requiredWithdrawalUSDC)} for this screening size.`,
+    m.utilizationBps!==null&&m.utilizationBps>policy.maxUtilizationBps&&`Observed utilization exceeds ${percent(policy.maxUtilizationBps)}.`,
+    m.kind==='liquidity'&&m.fill?.input===policy.allocation.toString()&&m.fill.slippageBps>policy.maxSlippageBps&&
+      `The quote exceeds the ${percent(policy.maxSlippageBps)} maximum output deviation.`,
+  ].filter((reason):reason is string=>typeof reason==='string');
+  return <Dialog title={m.venue+' · '+name} kind="detail-drawer" onClose={onClose}>
     <div className="detail-heading">
-      <Status tone={tone(screen.status)}>{screen.status}</Status>
-      <div className="asset-inline detail-assets"><ProtocolIcon venue={m.venue} chainId={m.chainId} describeMissing/>
-        {tokens.map(token=><TokenIcon key={token.address} chainId={m.chainId} address={token.address} describeMissing/>)}</div>
+      <Status>{status}</Status>
+      <div className="asset-inline detail-assets"><span className="asset-inline"><ProtocolIcon venue={m.venue} chainId={m.chainId}/>{m.venue}</span>
+        {tokens.length>0&&<MarketPair market={m} tokens={tokens}/>}</div>
+      {m.market!==name&&<small>Feed label: {m.market}</small>}
+      <p>Mainnet vault allocation is closed. These figures describe the external market.</p>
       <p>{kindLabel(m.kind)} · Block <code>{m.block}</code><br/>{new Date(m.timestamp*1000).toLocaleString()}</p>
       {source&&<a className="text-button" href={source} target="_blank" rel="noreferrer">Deployment and data source</a>}
     </div>
-    <h3>Eligibility evidence</h3><ul className="risk-reasons">{screen.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+    <h3>Eligibility evidence</h3><p className="screen-outcome">Screening result <strong>{screen.status}</strong></p>
+    <ul className="risk-reasons">{[...thresholds,...screen.reasons].map(reason=><li key={reason}>{reason}</li>)}</ul>
     <dl>{m.kind==='lending'?<>
       <dt>Market supplied</dt><dd>{amount(m.supplied)}</dd><dt>Market borrowed</dt><dd>{amount(m.borrowed)}</dd>
       <dt>Available liquidity observed</dt><dd>{amount(m.withdrawable)}</dd><dt>Utilization</dt><dd>{percent(m.utilizationBps)}</dd>
@@ -221,7 +244,7 @@ function MarketDetails({m,screen,horizonDays,onClose}:{m:Opportunity;screen:Retu
         <dt>Output deviation</dt><dd>{percent(m.fill.slippageBps)}</dd><dt>Simulation gas units</dt><dd>{m.fill.gasUnits??'Unavailable'}</dd></>}
     </>}
       <dt>Required withdrawal liquidity</dt><dd>{amount(screen.requiredWithdrawalUSDC)}</dd>
-      <dt>Estimated {horizonDays}-day net return</dt><dd>{screen.expectedNetUSDC?.startsWith('-')?'-'+amount(screen.expectedNetUSDC.slice(1)):amount(screen.expectedNetUSDC)}</dd>
+      <dt>Estimated {policy.horizonDays}-day net return</dt><dd>{screen.expectedNetUSDC?.startsWith('-')?'-'+amount(screen.expectedNetUSDC.slice(1)):amount(screen.expectedNetUSDC)}</dd>
       <dt>RPC gas quote at observation</dt><dd className="asset-inline detail-value"><TokenIcon chainId={m.chainId} address={null}/>{amount(m.gasPriceWei,18,'HYPE per gas')}</dd>
     </dl>
     <p>{m.liquidationRisk} Events sampled from block {m.fromBlock}.</p>

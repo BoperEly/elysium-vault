@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Brand } from './Ui';
+import { VaultProducts } from './VaultProducts';
 
-export function Landing({ name, repo, readOnly, status, preview }: {
-  name:string;repo:string;readOnly:boolean;status:ReactNode;preview:ReactNode;
+export function Landing({ name, repo, readOnly, status }: {
+  name:string;repo:string;readOnly:boolean;status:ReactNode;
 }) {
   const evidence=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -20,20 +21,20 @@ export function Landing({ name, repo, readOnly, status, preview }: {
 
   return <div className="landing">
     <header className="landing-header"><div className="marketing-width">
-      <Brand name={name}/><nav aria-label="Explore Elysium Vault"><a href="#markets">Markets</a><a href="#security">Security</a></nav>
-      <a className="button secondary" href="#overview">Open workspace</a>
+      <Brand name={name}/><nav aria-label="Explore Elysium Vault"><a href="#explore">Vaults</a><a href="#markets">Markets</a><a href="#docs">Documentation</a></nav>
+      <a className="button secondary" href="#overview">Open app</a>
     </div></header>
     <main className="marketing-width landing-main">
       {status}
       <section className="hero" aria-labelledby="landing-title">
         <h1 id="landing-title"><span>Your capital.</span>{' '}<span>Your control.</span></h1>
-        <p>Non-custodial vault infrastructure and transparent DeFi market discovery on Elysium.</p>
-        <div className="actions"><a className="button primary" href="#markets">Explore markets</a><a className="button ghost" href="#docs">Documentation</a></div>
+        <p>Personal, non-custodial vaults designed for Elysium. Only the vault owner can withdraw assets.</p>
+        <div className="actions"><a className="button primary" href="#explore">Explore vaults</a><a className="button secondary" href="#markets">Explore markets</a></div>
       </section>
-      <section className="product-preview" aria-label="Market workspace preview">{preview}</section>
+      <div className="product-preview"><VaultProducts/></div>
       <section className="landing-notes" aria-label="Sources and availability" ref={evidence}>
-        <div><h2>Where the data comes from</h2><p>Market observations include their source block and capture time. Open a row to inspect eligibility, liquidity, and available history.</p></div>
-        {readOnly && <div><h2>Vault access</h2><p>Market research is available on Mainnet. Vault creation, deposits, and strategy allocation are currently unavailable.</p></div>}
+        {readOnly && <div><h2>Mainnet access</h2><p>Vault creation, deposits, and strategy allocation are currently unavailable.</p></div>}
+        <div><h2>External market research</h2><p>Compare liquidity, indicative rates, and screening results from third-party venues.</p><a className="text-button" href="#markets">Browse market observations</a></div>
       </section>
     </main>
     <footer className="marketing-width"><span>{name}</span><a href={repo}>Source code</a></footer>

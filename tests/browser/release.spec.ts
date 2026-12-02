@@ -21,7 +21,8 @@ test('public beta stays read-only and contains the market and risk views', async
   await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
   await expect(page.getByRole('button', { name:'Review vault creation' })).toHaveCount(0);
   await page.goto(origin + '/#strategies');
-  await expect(page.getByRole('heading', { name:'Strategy eligibility' })).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Vault strategy eligibility' })).toBeVisible();
+  await page.getByRole('link',{name:'View market-level eligibility'}).click();
   await expect(page.getByLabel('Discovery venue coverage')).toContainText('Kinlend');
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto(origin + '/#security');
@@ -64,7 +65,7 @@ test('deployed beta shows current RPC evidence and recovers from a failed market
     await gate;
     await route.abort('failed');
   });
-  await page.goto(origin + '/?recovery=1#strategies');
+  await page.goto(origin + '/?recovery=1#markets');
   await expect(page.getByText('Loading market evidence…')).toBeVisible();
   release();
   await expect(page.getByText('Live discovery is unavailable.', { exact:false })).toBeVisible();
@@ -78,7 +79,7 @@ test('published build screens the selected allocation and explains historical ev
   const origin = process.env.PUBLIC_BETA_URL;
   test.skip(!origin, 'Provide the published redesign origin');
   await page.setViewportSize({ width:360,height:800 });
-  await page.goto(origin + '/#strategies');
+  await page.goto(origin + '/#markets');
   await page.getByLabel('Compare allocation size').selectOption({label:'25 USDC'});
   await expect(page.getByText('Screening size: 25 USDC')).toBeVisible();
   await page.locator('.discovery-item').getByRole('button',{name:'WHYPE/USDC · Kinlend'}).click();
