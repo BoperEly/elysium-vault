@@ -47,3 +47,15 @@
 - [x] Lock browser CORS to the production Pages origin, validate secure response headers, and exclude local and testnet endpoints from public assets.
 - [x] Verify desktop and mobile release flows, live data, loading and retry states, the public source link and the API rate limit.
 - [ ] Monitor longer-term public RPC availability and sustained scheduled coverage on Cloudflare Free.
+
+## Phase 5
+
+- [x] Verify chain 99801, canonical test asset proxy runtimes, and read-only gas estimates. Record the official faucet and explorer HTTP 429 results.
+- [x] Prepare unsigned registry transactions, fee-free factory preparation, canonical deployment receipt verification and the isolated testnet build.
+- [x] Harden allowance and receipt checks, identify owner-only exit and claim permissions, and test paused idle recovery on a disposable testnet fork.
+- [x] Rehearse the wallet UI against a disposable 99801 fork with the verified token runtimes and local confirmed receipts.
+- [x] Roll out upstream cooldowns, batching, exponential backoff, shared D1 snapshots and the two-minute market cadence to the existing free Worker.
+- [x] Verify the public beta and hosted Worker after rollout. The existing public Pages deployment stays in place.
+- [ ] Receive the dedicated testnet wallet public address and confirm lawful faucet access and test HYPE balance.
+- [ ] Obtain explicit owner approval for testnet broadcasts, then verify the actual three receipts and approve the verified manifest.
+- [ ] Obtain separate approval to publish the testnet Pages site, then test the public wallet flow.

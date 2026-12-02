@@ -91,7 +91,7 @@ export function discoveryPolicy(env: DiscoveryEnv): DiscoveryPolicy {
 const row = (venue: Venue, market: string, contract: Address, source: string, head:Head):Opportunity => ({
   id: venue+'/'+market, venue, market, kind: venue==='Kinlend'?'lending':'liquidity', contract, source,
   chainId:99901, block:amount(head.number), blockHash:head.hash, timestamp:Number(head.timestamp),
-  fromBlock:amount(head.number>2000n?head.number-2000n:0n),
+  fromBlock:amount(head.number>1999n?head.number-1999n:0n),
   supplied:null, borrowed:null, withdrawable:null, utilizationBps:null, tokenBalances:null, activeLiquidity:null,
   swaps:null, volume:null, fill:null, sampledSupplyAprBps:null, accruedInterest:null, realizedBadDebt:null,
   oracleReadable:null, marketOraclePrice:null, independentPricing:false, securityReviewed:false, owner:null,
@@ -105,7 +105,7 @@ async function optional<T>(read: () => Promise<T>): Promise<T | null> {
 
 export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, policy:DiscoveryPolicy):Promise<Opportunity[]> {
   const blockNumber=head.number;
-  const range={fromBlock:blockNumber>2000n?blockNumber-2000n:0n,toBlock:blockNumber};
+  const range={fromBlock:blockNumber>1999n?blockNumber-1999n:0n,toBlock:blockNumber};
   const args={abi,blockNumber};
   const getCode = (target:Address)=>rpc.getCode({address:target,blockNumber});
   const verifiedRuntime = async (target:Address, expected?:string) => {

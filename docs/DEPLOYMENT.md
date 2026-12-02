@@ -41,7 +41,23 @@ The fixture database ID belongs only to that local configuration. Trigger the lo
 
 Run `pnpm testnet:prepare` to check chain 99801, test HYPE, and the documented test WHYPE and USDC. The official faucet and explorer returned HTTP 429 from the terminal. [Kinetiq testnet settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md) · [Testnet explorer](https://elysium.kinetiq.xyz/testnet-explorer) · [Testnet faucet](https://elysium.kinetiq.xyz/testnet-faucet)
 
-After compiling with the project’s Solidity settings, run `node contracts/script/prepare-testnet.mjs <public-guardian> <test-WHYPE> <test-USDC>` for unsigned registry calldata. The script checks the chain, token fingerprints and decimals and simulates a zero-value wrap. After separately authorized registry deployments, add `<asset-registry> <strategy-registry> --enable-testnet-creation` to the same command to validate their settings and produce unsigned factory calldata for a fee-free rehearsal. Deployments require separate owner approval. The application’s `deployments/testnet.json` accepts the approved chain ID, block, three deployed addresses and their verified runtime hashes. Update that manifest and rebuild in testnet mode only after those values are recorded. Testnet allocations are disabled. The fork rehearses idle recovery with the real testnet wrapper runtime, and local adapter fixtures exercise simulated exits.
+Use the official faucet in a browser when it accepts requests. If the dedicated wallet already has HyperEVM Testnet HYPE, Kinetiq lists a testnet bridge. Quicknode’s listed free drip requires a mainnet balance, so it was excluded for the dedicated testnet-only wallet. No claim or bridge transaction was performed. [Kinetiq testnet bridge](https://elysium.kinetiq.xyz/testnet-bridge) · [Quicknode faucet requirements](https://faucet.quicknode.com/elysium/testnet)
+
+After compiling with the project’s Solidity settings, run the commands below with public addresses and hashes.
+
+```text
+node contracts/script/prepare-testnet.mjs <public-testnet-guardian> <test-WHYPE> <test-USDC>
+node contracts/script/prepare-testnet.mjs <public-testnet-guardian> <test-WHYPE> <test-USDC> <asset-registry> <strategy-registry> --enable-testnet-creation
+node contracts/script/prepare-testnet.mjs <public-testnet-guardian> <test-WHYPE> <test-USDC> <asset-registry-tx> <strategy-registry-tx> <factory-tx> --verify-deployment
+```
+
+The first command produces wallet-ready unsigned registry data and read-only gas estimates. Review the chain ID, the test wallet, zero value, caps and calldata hashes, then explicitly authorize the testnet deployment before any broadcast. When both registries have confirmed, the second command validates their settings and prepares unsigned factory calldata. The third command checks successful receipts, the deployment sender, exact creation input, pinned and current runtime, and registry wiring. Review that evidence before marking the deployment approved in `deployments/testnet.json`. The approval remains empty until real receipts exist.
+
+Build the separate testnet artifact from `apps/web` with `VITE_MODE=testnet`, leaving the mainnet API override unset. Use the generated `dist-testnet` directory and `wrangler.testnet.toml`. The intended Cloudflare Pages Free project is `elysium-vault-testnet`. It requires separate approval before creation or upload. Use the existing mainnet Pages configuration for the public beta. Testnet signing remains gated on verified deployment and token evidence. Testnet supports only idle custody and recovery, and reportable browser activity comes from confirmed receipts and events.
+
+## Worker RPC reliability
+
+The hourly cadence consists of 60 lightweight scheduled network checks and up to 30 market sampling slots. Visitors reuse the stored network snapshot through `/network`. Each market invocation caps upstream HTTP requests at 24, uses JSON-RPC batches when accepted, and retains per-provider cooldown and batch support in D1. Provider backoff uses `Retry-After` when it exceeds the exponential delay. Consecutive discovery failures stretch the next sample interval to four or eight minutes. Failed or rate-limited samples cannot replace valid discovery history, and stale network samples keep their original block timestamp. The optional vault event index remains off.
 
 ## Disposable executor verification
 

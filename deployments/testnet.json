@@ -14,14 +14,26 @@
       "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
       "decimals": 6,
       "runtimeHash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
-      "block": 33235362
+      "block": 33235362,
+      "proxy": {
+        "block": 33287906,
+        "beacon": "0x03BE231DfF6da11F7E0F320bCCb3eEafaDb54DFF",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0x49735D0A84434efE861ACc9C62a4dcF43E53eC81",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      }
     },
     {
       "symbol": "WHYPE",
       "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
       "decimals": 18,
       "runtimeHash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
-      "block": 33235528
+      "block": 33235528,
+      "proxy": {
+        "block": 33287906,
+        "implementation": "0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f",
+        "implementationHash": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f"
+      }
     }
   ]
 }

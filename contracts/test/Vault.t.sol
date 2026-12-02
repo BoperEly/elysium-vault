@@ -243,6 +243,15 @@ contract VaultTest {
         vm.expectRevert(PersonalVault.Unauthorized.selector);
         vm.prank(BOT);
         vault.emergencyExit(0, block.timestamp);
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(BOT);
+        vault.exit(1, block.timestamp);
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(BOT);
+        vault.exitPartial(1, 1, block.timestamp);
+        vm.expectRevert(PersonalVault.Unauthorized.selector);
+        vm.prank(BOT);
+        vault.claim(1, block.timestamp);
         vm.prank(OWNER);
         vault.setExecutor(address(0));
         vm.prank(OWNER);

@@ -8,6 +8,7 @@ preview_urls = false
 crons = ["* * * * *"]
 
 [vars]
+DISCOVERY_INTERVAL_MINUTES = "2"
 RPC_URL = "https://elysium-rpc.publicnode.com"
 RPC_FALLBACK = "https://elysium.drpc.org"
 RPC_RESERVE = "https://rpc.elysium.kinetiq.xyz"

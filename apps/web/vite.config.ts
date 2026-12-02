@@ -9,13 +9,16 @@ const envDir = fileURLToPath(new URL('../../', import.meta.url));
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir);
   const publicBeta = env.VITE_PUBLIC_BETA === '1';
+  const testnetRelease = env.VITE_MODE === 'testnet';
   const rpcOrigin = 'https://rpc.elysium.kinetiq.xyz';
+  const testnetOrigin = 'https://testnet-rpc.elysium.kinetiq.xyz';
   const api = env.VITE_DISCOVERY_API ? new URL(env.VITE_DISCOVERY_API) : null;
   if (publicBeta && (env.VITE_MODE || (env.VITE_ELYSIUM_RPC && env.VITE_ELYSIUM_RPC !== rpcOrigin) ||
     !api || api.protocol !== 'https:' || !api.hostname.endsWith('.workers.dev') || api.href !== api.origin + '/')) {
     throw Error('Public beta requires the official RPC, an HTTPS workers.dev API origin and the default release mode.');
   }
-  const connectSources = [rpcOrigin, api?.origin].filter(Boolean).join(' ');
+  if (testnetRelease && (api || env.VITE_ELYSIUM_RPC)) throw Error('Testnet builds use the official testnet RPC and have no mainnet discovery endpoint.');
+  const connectSources = testnetRelease ? testnetOrigin : [rpcOrigin, api?.origin].filter(Boolean).join(' ');
   const headers = [
     '/*',
     '  X-Content-Type-Options: nosniff',
@@ -48,10 +51,11 @@ export default defineConfig(({ mode }) => {
     name: 'public-beta-headers',
     apply: 'build',
     generateBundle() {
-      if (publicBeta) this.emitFile({ type: 'asset', fileName: '_headers', source: headers });
+      if (publicBeta || testnetRelease) this.emitFile({ type: 'asset', fileName: '_headers', source: headers });
     },
   }],
   build: {
+    outDir: testnetRelease ? 'dist-testnet' : 'dist',
     license: { fileName: 'THIRD_PARTY_LICENSES.md' },
     rollupOptions: { output: { manualChunks(id) {
       if (id.includes('node_modules') && /recharts|d3-|victory-vendor/.test(id)) return 'charts';

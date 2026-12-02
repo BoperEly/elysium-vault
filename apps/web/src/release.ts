@@ -29,8 +29,9 @@ export function approvedTestnetDeployment(value:unknown) {
   if (record.chainId!==99801 || record.approved!==true || typeof record.deploymentBlock!=='number' ||
     !Number.isSafeInteger(record.deploymentBlock) || record.deploymentBlock<1) return null;
   return { mode:'testnet' as const,chainId:99801 as const,deploymentBlock:record.deploymentBlock,
-    factory:address('factory'),assetRegistry:address('assetRegistry'),strategyRegistry:address('strategyRegistry'),
-    factoryHash:fingerprint('factoryHash'),assetRegistryHash:fingerprint('assetRegistryHash'),strategyRegistryHash:fingerprint('strategyRegistryHash') };
+    guardian:address('guardian'),factory:address('factory'),assetRegistry:address('assetRegistry'),strategyRegistry:address('strategyRegistry'),
+    factoryHash:fingerprint('factoryHash'),assetRegistryHash:fingerprint('assetRegistryHash'),strategyRegistryHash:fingerprint('strategyRegistryHash'),
+    factoryTx:fingerprint('factoryTx'),assetRegistryTx:fingerprint('assetRegistryTx'),strategyRegistryTx:fingerprint('strategyRegistryTx') };
 }
 
 export const testnetAssets=import.meta.env.VITE_PUBLIC_BETA === '1' ? [] :

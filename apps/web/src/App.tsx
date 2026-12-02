@@ -7,6 +7,7 @@ import { developmentChainId, localDeployment, mainnet } from '@elysium/config';
 import { parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
 import type { Protocol } from '@elysium/shared';
 import { releaseMode, testnetChain, testnetAssets, testnetDeployment } from './release';
+import { verifyTestnetAsset } from '../../../packages/config/src/testnet-assets';
 const LendingMarkets=lazy(()=>import('./LendingMarkets').then(m=>({default:m.LendingMarkets})));
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 import protocolData from '../../../deployments/protocols.json';
@@ -21,7 +22,8 @@ const hostedBeta = betaMode && import.meta.env.VITE_PUBLIC_BETA === '1';
 const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
-const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)','function cap(address) view returns (uint256)']);
+const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)',
+  'function cap(address) view returns (uint256)','function guardian() view returns (address)','function paused() view returns (bool)']);
 const brand = import.meta.env.VITE_BRAND_NAME || 'Elysium Vault';
 const protocols = protocolData as Protocol[];
 const groups = [
@@ -81,29 +83,46 @@ export function App() {
   const deployment = useQuery({
     queryKey: ['deployment',mode],
     enabled: !betaMode && Boolean(rpc),
+    refetchInterval: testnetMode && testnetDeployment ? 30_000 : false,
     queryFn: async () => {
       if (import.meta.env.VITE_PUBLIC_BETA !== '1' && testnetMode) {
         const verified = testnetDeployment;
         if (!verified) throw Error('Testnet vault deployment is awaiting owner approval.');
         if (await rpc!.getChainId()!==99801) throw Error('Unexpected testnet chain.');
+        const blockNumber=await rpc!.getBlockNumber();
         const contracts:[Address,string][]=[
           [verified.factory,verified.factoryHash],[verified.assetRegistry,verified.assetRegistryHash],
-          [verified.strategyRegistry,verified.strategyRegistryHash],...testnetAssets.map(item=>[item.address,item.runtimeHash] as [Address,string]),
+          [verified.strategyRegistry,verified.strategyRegistryHash],
         ];
-        await Promise.all(contracts.map(async ([address,expected])=>{
-          const code=await rpc!.getCode({address});
+        await Promise.all([...contracts.map(async ([address,expected])=>{
+          const code=await rpc!.getCode({address,blockNumber});
           if (!code || keccak256(code)!==expected) throw Error('Testnet runtime fingerprint mismatch.');
+        }),...testnetAssets.map(asset=>verifyTestnetAsset(rpc!,asset,blockNumber))]);
+        const deployments = [
+          { address:verified.factory, hash:verified.factoryTx }, { address:verified.assetRegistry, hash:verified.assetRegistryTx },
+          { address:verified.strategyRegistry, hash:verified.strategyRegistryTx },
+        ];
+        await Promise.all(deployments.map(async ({address,hash})=>{
+          const receipt=await rpc!.getTransactionReceipt({hash});
+          if (receipt.status!=='success' || receipt.contractAddress?.toLowerCase()!==address.toLowerCase() ||
+            receipt.from.toLowerCase()!==verified.guardian.toLowerCase() || receipt.blockNumber>BigInt(verified.deploymentBlock) ||
+            (address===verified.factory && receipt.blockNumber!==BigInt(verified.deploymentBlock))) {
+            throw Error('A testnet deployment receipt does not match the approved manifest.');
+          }
         }));
-        const [assets,strategies,creation,reviewer,wrapper,...caps]=await Promise.all([
+        const [assets,strategies,creation,reviewer,wrapper,assetGuardian,strategyGuardian,...caps]=await Promise.all([
           rpc!.readContract({address:verified.factory,abi:vaultFactoryAbi,functionName:'assets'}),
           rpc!.readContract({address:verified.factory,abi:vaultFactoryAbi,functionName:'strategies'}),
           rpc!.readContract({address:verified.factory,abi:vaultFactoryAbi,functionName:'creationEnabled'}),
           rpc!.readContract({address:verified.strategyRegistry,abi:releaseAbi,functionName:'reviewer'}),
           rpc!.readContract({address:verified.assetRegistry,abi:releaseAbi,functionName:'wrappedNative'}),
+          rpc!.readContract({address:verified.assetRegistry,abi:releaseAbi,functionName:'guardian'}),
+          rpc!.readContract({address:verified.strategyRegistry,abi:releaseAbi,functionName:'guardian'}),
           ...testnetAssets.map(item=>rpc!.readContract({address:verified.assetRegistry,abi:releaseAbi,functionName:'cap',args:[item.address]})),
         ]);
         if (!creation || assets!==verified.assetRegistry || strategies!==verified.strategyRegistry || reviewer!==zeroAddress ||
-          wrapper!==testnetAssets.find(item=>item.symbol==='WHYPE')?.address || caps.some(cap=>cap<=0n)) {
+          wrapper!==testnetAssets.find(item=>item.symbol==='WHYPE')?.address || assetGuardian!==verified.guardian ||
+          strategyGuardian!==verified.guardian || caps.some((cap,i)=>cap!==(testnetAssets[i].symbol==='WHYPE'?10n*10n**18n:1000n*10n**6n))) {
           throw Error('Testnet factory configuration is not approved.');
         }
         return verified;
@@ -130,16 +149,16 @@ export function App() {
         const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
         if (!response.ok) throw Error('Elysium network status is unavailable.');
         const data = await response.json();
-        if (data.chainId !== chainId || data.status !== 'connected' || !/^\d+$/.test(data.block) ||
-          !Number.isSafeInteger(data.timestamp) || Math.abs(Date.now() / 1000 - data.timestamp) > 120) {
-          throw Error('Elysium network status is stale or unverified.');
+        if (data.chainId !== chainId || !['connected','stale'].includes(data.status) || !/^\d+$/.test(data.block) ||
+          !Number.isSafeInteger(data.timestamp) || data.timestamp > Date.now()/1000+5) {
+          throw Error('Elysium network status is unverified.');
         }
-        return { number: BigInt(data.block), timestamp: BigInt(data.timestamp) };
+        return { number: BigInt(data.block), timestamp: BigInt(data.timestamp), stale:data.status==='stale' || Date.now()/1000-data.timestamp>120 };
       }
       const [id, block] = await Promise.all([rpc!.getChainId(), rpc!.getBlock()]);
       if (id !== chainId) throw Error('RPC chain identity mismatch.');
-      if (!localMode && Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) throw Error('The mainnet RPC tip is stale.');
-      return { number: block.number, timestamp: block.timestamp };
+      if (!localMode && Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) throw Error('The RPC tip is stale.');
+      return { number: block.number, timestamp: block.timestamp, stale:false };
     },
   });
   const vault = useQuery({
@@ -147,23 +166,30 @@ export function App() {
     queryFn: () => readVault(rpc!, deployment.data!.factory, address!, asset),
     refetchInterval: 10000,
   });
+  const registryPause = useQuery({
+    queryKey:['testnet-pause',deployment.data?.assetRegistry],
+    enabled:testnetMode && Boolean(rpc && deployment.data),
+    queryFn:()=>rpc!.readContract({address:deployment.data!.assetRegistry,abi:releaseAbi,functionName:'paused'}),
+    refetchInterval:15000,
+  });
   const records = useQuery({
     queryKey: ['history', vault.data?.address, vault.data?.blockNumber.toString()],
     enabled: Boolean(rpc && vault.data),
     queryFn: async () => {
-      const events = personalVaultAbi.filter(event => event.type === 'event' && ['Deposited', 'Withdrawn'].includes(event.name));
+      const names = testnetMode ? ['Deposited','Withdrawn','ExecutorSet'] : ['Deposited','Withdrawn'];
+      const events = personalVaultAbi.filter(event => event.type === 'event' && names.includes(event.name));
       const current = vault.data!.blockNumber;
-      const windowStart = current > 2000n ? current - 2000n : 0n;
+      const windowStart = current > 1999n ? current - 1999n : 0n;
       const deployedAt = BigInt(deployment.data!.deploymentBlock);
       const fromBlock = deployedAt > windowStart ? deployedAt : windowStart;
       if (fromBlock > current) return [];
       const logs = await rpc!.getLogs({ address: vault.data!.address, events, fromBlock, toBlock: current, strict: true });
       let total = 0n;
       return logs.map(log => {
-        const args = log.args as { assets: bigint };
-        total += log.eventName === 'Deposited' ? args.assets : -args.assets;
+        const args = log.args as { assets?: bigint; executor?:Address };
+        if (args.assets!==undefined) total += log.eventName === 'Deposited' ? args.assets : -args.assets;
         return { block: String(log.blockNumber), hash: log.transactionHash, index: log.logIndex,
-          event: log.eventName, value: Number(formatUnits(total, asset.decimals)), amount: args.assets };
+          event: log.eventName, value: Number(formatUnits(total, asset.decimals)), amount: args.assets, executor:args.executor };
       });
     },
   });
@@ -173,7 +199,7 @@ export function App() {
     queryFn: async () => {
       const current = vault.data!.blockNumber;
       const deployedAt = BigInt(deployment.data!.deploymentBlock);
-      const fromBlock = current > deployedAt + 2000n ? current - 2000n : deployedAt;
+      const fromBlock = current > deployedAt + 1999n ? current - 1999n : deployedAt;
       const events = personalVaultAbi.filter(event => event.type === 'event' && ['Exited','PartiallyExited','Claimed'].includes(event.name));
       const logs = await rpc!.getLogs({address:vault.data!.address,events,fromBlock,toBlock:current,strict:true});
       let net = 0n;
@@ -185,7 +211,9 @@ export function App() {
     },
   });
   const wrongNetwork = Boolean(address && walletChain !== chainId);
-  const ready = Boolean(!betaMode && deployment.data && address && !wrongNetwork && rpc && wallet.data && network.isSuccess && !network.isError && !uncertain && Date.now() - network.dataUpdatedAt < 45000);
+  const ready = Boolean(!betaMode && deployment.data && !deployment.isError && address && !wrongNetwork && rpc && wallet.data &&
+    network.isSuccess && !network.isError && !uncertain && Date.now() - network.dataUpdatedAt < 45000);
+  const depositBlocked = testnetMode && (registryPause.data!==false || registryPause.isError);
   const showAmount = (value?: bigint) => value === undefined ? '—' : formatUnits(value, asset.decimals) + ' ' + asset.symbol;
 
   async function execute() {
@@ -198,6 +226,14 @@ export function App() {
     setHash(undefined);
     setTransaction('Simulating transaction…');
     try {
+      if (testnetMode) {
+        const current=await deployment.refetch();
+        if (current.isError || current.data?.factory!==deployment.data.factory) throw Error('Testnet deployment verification failed.');
+        if (operation==='fund' && action==='deposit' &&
+          await rpc.readContract({address:current.data.assetRegistry,abi:releaseAbi,functionName:'paused'})) {
+          throw Error('Deposits are paused. The owner can still withdraw idle test assets.');
+        }
+      }
       const user = address;
       const signer = wallet.data;
       const simulate = async (to: Address, data: Hex, value?: bigint) => {
@@ -212,6 +248,7 @@ export function App() {
         setTransaction('Waiting for on-chain confirmation…');
         const receipt = await rpc.waitForTransactionReceipt({ hash: tx, timeout: 60000 });
         submitted = undefined;
+        if (receipt.transactionHash.toLowerCase() !== tx.toLowerCase()) throw Error('The transaction was replaced. Review the replacement in your wallet.');
         if (receipt.status !== 'success') throw Error('The transaction reverted on-chain.');
         return tx;
       };
@@ -238,7 +275,7 @@ export function App() {
             if (!vault.data || units > vault.data.available) throw Error('Amount exceeds available withdrawal liquidity.');
             await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'withdraw', args: [units, native] }));
           } else if (native) {
-            if (await rpc.getBalance({ address: user }) <= units) throw Error('Leave enough HYPE to pay for local gas.');
+            if (await rpc.getBalance({ address: user }) <= units) throw Error('Leave enough HYPE to pay for gas.');
             await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'depositNative' }), units);
           } else {
             const params = { address: asset.address, abi: erc20Abi } as const;
@@ -247,8 +284,10 @@ export function App() {
               rpc.readContract({ ...params, functionName: 'allowance', args: [user, target] }),
             ]);
             if (balance < units) throw Error('Insufficient wallet token balance.');
-            if (allowance < units) {
+            if (allowance !== units) {
               await simulate(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [target, units] }));
+              const approved = await rpc.readContract({ ...params, functionName:'allowance', args:[user,target] });
+              if (approved!==units) throw Error('The confirmed token allowance does not match the deposit.');
             }
             await simulate(target, encodeFunctionData({ abi: personalVaultAbi, functionName: 'deposit', args: [units] }));
           }
@@ -283,7 +322,7 @@ export function App() {
 
   function previewFunding(event: FormEvent) {
     event.preventDefault();
-    if (!ready || !vault.data) return;
+    if (!ready || !vault.data || (action==='deposit' && depositBlocked)) return;
     try {
       if (action !== 'all') parseAmount(amount, asset.decimals);
       setConfirm('fund');
@@ -304,14 +343,16 @@ export function App() {
       onClick={() => connect.mutate({ connector: connectors.find(item => item.id !== 'injected') ?? connectors[0] })}>
       {connect.isPending ? 'Connecting…' : 'Connect wallet'}</button>;
 
-  const online = network.isSuccess && !network.isError;
+  const online = network.isSuccess && !network.isError && !network.data?.stale;
   const lastUpdate = online ? new Date(network.dataUpdatedAt).toLocaleTimeString() : '—';
   const networkLabel = localMode ? 'Local fork' : testnetMode ? 'Testnet 99801' : 'Mainnet Read-Only';
-  const notice = betaMode ? 'Vault transactions are disabled on mainnet.' : deployment.error ? errorText(deployment.error) : !address ? 'Connect a local development wallet to manage a vault.' : '';
+  const notice = betaMode ? 'Vault transactions are disabled on mainnet.' : deployment.error ? errorText(deployment.error) :
+    !address ? testnetMode ? 'Connect a dedicated testnet wallet to manage a test vault.' : 'Connect a local development wallet to manage a vault.' : '';
   const status = <>
     {wrongNetwork && <div className="notice warn">Your wallet is on a different network. <button className="button secondary" onClick={() => switchChain.mutate({ chainId })}>Switch network</button></div>}
     {(!online && network.isError) && <div className="notice warn">RPC unavailable. Live data and transactions are paused. <button className="text-button" onClick={() => void network.refetch()}>Retry</button></div>}
-    {network.data && (Date.now() - network.dataUpdatedAt > 45000) && <div className="notice warn">Network data may be stale.</div>}
+    {network.data && (network.data.stale || Date.now() - network.dataUpdatedAt > 45000) &&
+      <div className="notice warn">Network data may be stale. Last verified block {network.data.number.toLocaleString()}.</div>}
     {connect.error && <div role="alert" className="notice warn">{errorText(connect.error)} Open this page in a browser with an injected wallet.</div>}
     {switchChain.error && <div role="alert" className="notice warn">{errorText(switchChain.error)}</div>}
     {vault.error && <div role="alert" className="notice warn">{errorText(vault.error)}</div>}
@@ -344,7 +385,7 @@ export function App() {
       <p>Owner-controlled personal vaults for USDC and wrapped HYPE. See what is idle, what is allocated, and what you can withdraw.</p>
       <div className="actions"><a className="button primary" href="#overview">Open dashboard <Glyph>↗</Glyph></a><a className="button secondary" href="#security">Security & risk</a></div></div>
     </section>
-    <section className="landing-grid"><Metric label="Supported deposit assets" value="USDC · WHYPE" hint="Canonical Elysium assets" />
+    <section className="landing-grid"><Metric label="Supported deposit assets" value="USDC · WHYPE" hint={testnetMode?'Verified test assets':'Canonical Elysium assets'} />
       <Metric label="Network" value={networkLabel} hint={online ? 'RPC connected' : 'Waiting for RPC'} />
       <Metric label="Yield strategies" value="Disabled" hint="Pending integration review" /></section>
     </>;
@@ -360,7 +401,8 @@ export function App() {
     </section>}
     {route === 'overview' && <div className="panel link-panel"><div><h2>Protocol availability</h2><p>Verified contract deployments and current strategy status.</p></div><a className="button secondary" href="#strategies">Explore strategies <Glyph>↗</Glyph></a></div>}
     </>;
-  else if (route === 'explore' || route === 'vaults') body = <><div className="notice">{notice || 'Each wallet has one vault per deposit asset on the local fork.'}</div>
+  else if (route === 'explore' || route === 'vaults') body = <><div className="notice">{notice || (testnetMode
+    ? 'Each wallet has one vault per test asset on Elysium Testnet.' : 'Each wallet has one vault per deposit asset on the local fork.')}</div>
     <div className="overview-head"><p>Personal vaults</p>{assetPicker()}</div>
     <section className="panel link-panel"><div><h2>{asset.symbol} personal vault</h2><p>{vault.data?.address ?? 'No vault address is available for this wallet and asset.'}</p></div>
       {vault.data ? <a className="button primary" href="#fund">Deposit or withdraw</a> : <a className="button secondary" href="#create">Create vault</a>}</section>
@@ -378,8 +420,10 @@ export function App() {
       {action !== 'all' && <label className="field">Amount<input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0.00" /></label>}
       {asset.symbol === 'WHYPE' && <label className="check"><input type="checkbox" checked={native} onChange={event => setNative(event.target.checked)} /> Use native HYPE</label>}
       <p>Available to withdraw {showAmount(vault.data?.available)}</p>
-      <button className="button primary" disabled={!ready || !vault.data || pending}>Review transaction</button>
+      {testnetMode && registryPause.data===true && <p role="status">Deposits are paused. The owner can still withdraw idle test assets.</p>}
+      <button className="button primary" disabled={!ready || !vault.data || pending || (action==='deposit' && depositBlocked)}>Review transaction</button>
     </form></section>;
+  else if (route === 'strategies' && testnetMode) body = <div className="notice">Yield strategies are disabled on testnet. Verified deposits remain idle.</div>;
   else if (route === 'strategies') body = <><div className="notice">Yield strategies are disabled. Deposits on the local fork stay idle.</div>
     <Suspense fallback={<p>Loading market analytics…</p>}><YieldDiscovery /><LendingMarkets /></Suspense><section className="protocol-list">{protocols.map(protocol => <article className="panel protocol" key={protocol.name}>
       <div className="panel-title"><div><h2>{protocol.name}</h2><p>{protocol.deployment}</p></div><span className="pill">Disabled</span></div>
@@ -388,7 +432,7 @@ export function App() {
     </article>)}</section></>;
   else if (route === 'history') body = <><div className="overview-head"><p>Confirmed vault events in the latest 2,000 blocks.</p>{assetPicker()}</div>
     <section className="panel">{history.length ? <div className="history"><table><thead><tr><th>Event</th><th>Amount</th><th>Block</th><th>Transaction</th></tr></thead>
-      <tbody>{[...history].reverse().map(row => <tr key={row.hash + String(row.index)}><td>{row.event}</td><td>{showAmount(row.amount)}</td><td>{row.block}</td><td title={row.hash}>{short(row.hash)}</td></tr>)}</tbody></table></div> :
+      <tbody>{[...history].reverse().map(row => <tr key={row.hash + String(row.index)}><td>{row.executor ? (row.executor===zeroAddress?'Executor revoked':'Executor authorized') : row.event}</td><td>{showAmount(row.amount)}</td><td>{row.block}</td><td title={row.hash}>{short(row.hash)}</td></tr>)}</tbody></table></div> :
       <div className="empty">{records.isError ? 'History unavailable.' : 'No confirmed activity for this vault.'}</div>}</section></>;
   else if (route === 'security') body = <><section className="panel prose"><h2>Custody and strategy risk</h2>
     <p>Only the owner can withdraw. The guardian can pause deposits and new allocations. The factory has no custody of vault balances. A vault remains subject to the deposit token’s controls, and liquidity positions can lose money or become illiquid.</p>
@@ -408,6 +452,7 @@ export function App() {
   </section>;
   else if (route === 'settings') body = <section className="panel form-panel"><h2>Network and permissions</h2><p>{networkLabel} · Chain {chainId}</p>{assetPicker()}
     <p>Vault executor {vault.data ? vault.data.executor === zeroAddress ? 'Disabled' : vault.data.executor : 'Unavailable'}</p>
+    <p>The owner alone can withdraw, exit positions, or claim strategy rewards. Authorizing an executor grants no allocation rights on Elysium Testnet or Mainnet.</p>
     <label className="field">Executor address<input value={executorInput} onChange={e=>setExecutorInput(e.target.value)} placeholder="0x…" /></label>
     <button className="button secondary" disabled={!ready || !vault.data || !isAddress(executorInput.trim()) || executorInput.trim()===zeroAddress || pending}
       onClick={()=>setConfirm('authorize')}>Review executor authorization</button>
@@ -432,7 +477,7 @@ export function App() {
     <main>
       {route !== 'landing' && <div className="page-heading"><span className="eyebrow">ELYSIUM VAULT</span><h1>{route === 'fund' ? 'Deposit & withdraw' : route === 'emergency' ? 'Emergency withdrawal' : titles[route] ?? 'Page unavailable'}</h1></div>}
       {betaMode && <div className="release-labels" aria-label="Public release status"><span>Public Beta</span><span>Mainnet Read-Only</span><span>Production Deposits Disabled</span></div>}
-      {testnetMode && <div className="notice">Elysium Testnet · Test assets only · No yield. {testnetDeployment ? 'Use a dedicated test wallet.' : 'Vault deployment is awaiting approval.'}</div>}
+      {testnetMode && <div className="notice" aria-label="Testnet release status"><strong>TESTNET · TEST ASSETS ONLY</strong> · No yield. {testnetDeployment ? 'Use a dedicated test wallet.' : 'Vault deployment is awaiting approval.'}</div>}
       {status}{body}
       {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}{uncertain && <button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}</section>}
       {confirm && <section className="panel preview" aria-label="Transaction preview"><h2>Transaction preview</h2><p>{preview}</p><p>Chain {chainId} · {testnetMode ? "Test HYPE gas only" : "Local development gas only"}</p>

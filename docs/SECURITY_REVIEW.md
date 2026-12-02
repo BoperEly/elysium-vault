@@ -105,3 +105,9 @@ Phase 3 dropped the vault’s medium `unused-return` diagnostic with an explicit
 | `missing-inheritance` | Informational | 1 | 0 | The vault’s owner-only partial settlement and the adapter’s caller-scoped redemption have distinct responsibilities despite a shared method signature. |
 
 Vault results total 19 and adapter results total 7 with Slither 0.11.6 and Solidity 0.8.30. The scans retain all applicable detectors with the existing imported-dependency path filter. This review is AI-assisted development work. Deployment-specific audits, an independent pricing source and liquidity stress tests remain release gates.
+
+## Phase 5 release checks
+
+The reviewed vault and adapter source remains unchanged. The Phase 3 dispositions still cover the 19 vault and seven adapter findings. Exact asset and share deltas and reentrancy guards remain in place on the callback-sensitive settlement paths. The registry/runtime check limits admitted adapters, while external proxy administration and liquidity remain separate trust dependencies. Regression coverage now explicitly proves that an authorized executor cannot call full exit, partial exit, emergency exit or claim strategy rewards. Testnet and mainnet contracts still block allocation independently of executor authorization.
+
+Both test assets use proxy runtimes. The test USDC beacon and implementation, and the test WHYPE implementation slot and runtime, are now pinned and checked. The testnet browser rechecks deployment receipt evidence and token wiring before it asks a wallet to sign. It requires the exact ERC-20 allowance and reports confirmation only for the signed transaction hash. Its pause check keeps owner withdrawal paths available. Test asset governance can still change the implementation, in which case this site disables signing until new evidence is reviewed. No independent audit was performed.

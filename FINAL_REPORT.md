@@ -1,4 +1,28 @@
-# Elysium Vault Phase 4 public beta
+# Elysium Vault Phase 5 testnet readiness and RPC reliability
+
+Verified December 2, 2026 against the published baseline `cff0f77251c13087946ed17486d4a38eb3e88786`.
+
+| Deliverable | Result |
+|---|---|
+| Current public beta | The existing Pages release passed its two hosted browser tests, including live data and recovery. Mainnet remains read-only. [Public beta](https://elysium-vault-5r9.pages.dev) |
+| Public Worker | Reliability update deployed as `f842bc8d-91ec-4b77-afae-a31e39e71a99`. `/network` returned block 15,022,234 with an age of 26 seconds. `/discovery` returned 21 observations. The remote history endpoint returned four Kinlend samples. A network-only scheduled tick used one upstream JSON-RPC batch. [Worker health](https://elysium-vault-api.boperely-elysium.workers.dev/health) |
+| Testnet network | The official RPC returned chain 99801. Both token proxy runtimes, their implementations and the USDC beacon were verified. Test USDC is `0x7D29d8047B905000459c0E80c34a26CeedcB47b2`. Test WHYPE is `0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234`. The official faucet and explorer returned HTTP 429. A successful faucet claim remains unverified. [Kinetiq network settings](https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md) |
+| Testnet gas | The official RPC estimated 235,001 gas for AssetRegistry and 393,322 for StrategyRegistry using a disposable address. The fork estimated and used 3,191,854 gas for the factory. At the observed 100,000,000 wei per gas, the combined estimate is about 0.000382 test HYPE before buffer. Factory gas must be re-estimated with the actual registry addresses. |
+| Live testnet deployment | Pending a dedicated public wallet address, available test HYPE and explicit broadcast approval. No live vault deployment addresses or transaction hashes exist for this release. The verified test asset evidence is recorded, and `approvedDeployment` is null. |
+| Testnet website | The isolated build and Cloudflare Pages configuration are prepared. The unapproved manifest passed a browser test with vault creation disabled. A public URL requires separate approval. |
+| Cost | $0 in this phase. The existing Worker, Pages site and D1 database were reused. There were no active Cloudflare subscriptions and no real HYPE was spent. |
+
+The Worker retains last-known-good block and market samples in D1. It checks chain identity and freshness, bounds upstream attempts at 24 per invocation, uses batches where supported, and persists exponential provider cooldowns and `Retry-After` deadlines. The minute trigger keeps the network tip fresh for the existing Pages app. Market scans run at most every two minutes and back off to four or eight minutes after failures. The deployed service has demonstrated successful persistence. Sustained coverage still depends on shared providers.
+
+Targeted TypeScript and lint checks, 13 Vitest tests, four Foundry tests and two hosted browser tests passed. A separate browser rehearsal against a loopback Anvil fork of chain 99801 passed wallet connection and switching, vault creation, native HYPE wrapping, exact WHYPE and USDC approvals and deposits, partial and full withdrawals, executor authorization and revocation, paused idle recovery, and confirmed event history. The rehearsal used verified test asset code and a disposable USDC balance. All rehearsal receipts belong to the local fork.
+
+The official faucet was the preferred source of test HYPE. Quicknode advertises free test HYPE subject to a mainnet-balance check, so it was excluded for the testnet-only wallet. Kinetiq’s testnet bridge lists a route for existing HyperEVM Testnet HYPE. Faucet and bridge completion remain unverified. [Kinetiq testnet bridge](https://elysium.kinetiq.xyz/testnet-bridge) · [Quicknode faucet requirements](https://faucet.quicknode.com/elysium/testnet)
+
+The 19 vault and seven adapter findings were reviewed against unchanged contract source. Added regressions verify the executor cannot perform full or partial exit, emergency exit, or reward claims. The browser validates test asset proxy wiring, the approved deployment receipts and exact allowances before signing. Testnet and mainnet allocation guards remain in place. Owner exits and strategy reward claims still require the owner. Production requires independently qualified strategies and a separate security review. [Security review](docs/SECURITY_REVIEW.md) · [Permission boundaries](docs/PERMISSIONS.md)
+
+To advance the live rehearsal, provide the public address of a dedicated testnet wallet, obtain test HYPE through authorized faucet access, and explicitly approve the reviewed unsigned broadcasts. Approve publication of the separate testnet website after the live receipts are verified. No existing mainnet wallet credentials are needed. [Deployment runbook](docs/DEPLOYMENT.md) · [Source and branch tip](https://github.com/BoperEly/elysium-vault)
+
+## Historical Phase 4 public beta
 
 Published December 2, 2026. The beta uses Cloudflare Free and serves read-only data for Elysium Mainnet chain 99901.
 
