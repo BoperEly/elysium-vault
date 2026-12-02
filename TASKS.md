@@ -56,6 +56,14 @@
 - [x] Rehearse the wallet UI against a disposable 99801 fork with the verified token runtimes and local confirmed receipts.
 - [x] Roll out upstream cooldowns, batching, exponential backoff, shared D1 snapshots and the two-minute market cadence to the existing free Worker.
 - [x] Verify the public beta and hosted Worker after rollout. The existing public Pages deployment stays in place.
-- [ ] Receive the dedicated testnet wallet public address and confirm lawful faucet access and test HYPE balance.
-- [ ] Obtain explicit owner approval for testnet broadcasts, then verify the actual three receipts and approve the verified manifest.
-- [ ] Obtain separate approval to publish the testnet Pages site, then test the public wallet flow.
+The owner skipped the live testnet deployment and public testnet website. Public testnet receipts and hosted wallet verification remain untested release surfaces.
+
+## Phase 6
+
+- [x] Harden fee reserves, forced-native recovery, and owner-controlled, single-use executor allocation. Recheck the previous Slither findings and scan the experimental adapter.
+- [x] Validate Kinlend USDC supply, share accounting, interest accrual, partial/full redemption and paused emergency exit on a pinned Elysium Mainnet fork.
+- [x] Compare size-dependent withdrawal liquidity using live discovery and D1 history. Withhold unpriced lending and LP net estimates.
+- [x] Build the permanently locked production review candidate and prepare unsigned constructors with gas estimates on loopback Anvil.
+- [x] Verify recent persisted monitoring coverage and preserve the Cloudflare Free read-only deployment.
+- [ ] Qualify independent prices, liquidity and liquidation resilience, measured execution costs and a safe strategy unwind. Commission an independent security review and obtain explicit owner authorization for an activatable artifact.
+- [ ] Keep autonomous settlements, DEX adapters, live signing, fees, production allocation and production deposits gated.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {KinlendAdapter} from "../src/adapters/KinlendAdapter.sol";
 import {AssetRegistry} from "../src/AssetRegistry.sol";
 import {StrategyRegistry} from "../src/StrategyRegistry.sol";
@@ -23,6 +24,8 @@ interface KinlendVm {
     function chainId(uint256 id) external;
     function prank(address caller) external;
     function expectRevert(bytes4 selector) external;
+    function mockCall(address callee, bytes calldata data, bytes calldata returnData) external;
+    function clearMockedCalls() external;
 }
 
 interface IKinlendBlue {
@@ -48,11 +51,9 @@ contract KinlendForkTest {
         bytes32 review = keccak256("local rehearsal only");
         AssetRegistry assets = new AssetRegistry(address(this), WHYPE, USDC, 10 ether, 1_000e6);
         StrategyRegistry openStrategies = new StrategyRegistry(address(this), address(this));
-        vm.expectRevert(ProductionCandidateFactory.CandidateConfiguration.selector);
-        new ProductionCandidateFactory(assets, openStrategies, review);
+        _requireInvalidCandidate(assets, openStrategies, review);
         StrategyRegistry closedStrategies = new StrategyRegistry(address(this), address(0));
-        vm.expectRevert(ProductionCandidateFactory.CandidateConfiguration.selector);
-        new ProductionCandidateFactory(assets, closedStrategies, bytes32(0));
+        _requireInvalidCandidate(assets, closedStrategies, bytes32(0));
         ProductionCandidateFactory candidate = new ProductionCandidateFactory(assets, closedStrategies, review);
         require(candidate.reviewCommitment() == review && !candidate.creationEnabled());
         vm.expectRevert(VaultFactory.VaultUnavailable.selector);
@@ -62,6 +63,28 @@ contract KinlendForkTest {
         candidate.createVaultWithFee(USDC, address(this), 100);
         vm.expectRevert(StrategyRegistry.Forbidden.selector);
         closedStrategies.approve(address(1), USDC, bytes32(0));
+    }
+
+    function deployCandidate(AssetRegistry assets, StrategyRegistry strategies, bytes32 review) external {
+        new ProductionCandidateFactory(assets, strategies, review);
+    }
+
+    function _requireInvalidCandidate(AssetRegistry assets, StrategyRegistry strategies, bytes32 review) private {
+        try this.deployCandidate(assets, strategies, review) {
+            revert("candidate unexpectedly accepted configuration");
+        } catch (bytes memory reason) {
+            require(bytes4(reason) == ProductionCandidateFactory.CandidateConfiguration.selector);
+        }
+    }
+
+    function testForkKinlendAdapterRejectsMainnetConstruction() external {
+        require(block.chainid == 99901);
+        vm.expectRevert(KinlendAdapter.UnsupportedDeployment.selector);
+        this.deployKinlend();
+    }
+
+    function deployKinlend() external {
+        new KinlendAdapter();
     }
 
     function testForkObservedWhypeMarketAccruesAtItsOwnRate() external {
@@ -81,8 +104,6 @@ contract KinlendForkTest {
 
     function testForkKinlendSupplyAccruePartialFullAndEmergencyRedemption() external {
         require(block.chainid == 99901);
-        vm.expectRevert(KinlendAdapter.UnsupportedDeployment.selector);
-        new KinlendAdapter();
         vm.chainId(31337);
         KinlendAdapter adapter = new KinlendAdapter();
         AssetRegistry assets = new AssetRegistry(address(this), WHYPE, USDC, 10 ether, 1_000e6);
@@ -104,6 +125,11 @@ contract KinlendForkTest {
         vm.warp(block.timestamp + 30 days);
         blue.accrueInterest(blue.idToMarketParams(WHYPE_MARKET));
         require(adapter.value(address(vault)) > principal);
+        vm.mockCall(USDC, abi.encodeCall(IERC20.balanceOf, (address(blue))), abi.encode(uint256(0)));
+        vm.expectRevert(KinlendAdapter.InsufficientLiquidity.selector);
+        vault.exit(1, block.timestamp);
+        require(vault.positionUnits() == shares && adapter.positionUnits(address(vault)) == shares);
+        vm.clearMockedCalls();
         uint256 before = vault.idleAssets();
         vault.exitPartial(shares / 2, principal / 2, block.timestamp);
         require(vault.idleAssets() > before && adapter.positionUnits(address(vault)) == shares - shares / 2);

@@ -11,7 +11,7 @@ test('landing, dashboard and strategy states navigate on narrow screens', async 
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('link', { name: 'Strategies', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible();
-  await expect(page.getByText('Yield strategies are disabled.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Production strategies are disabled.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading',{name:'Kinlend USDC markets'})).toBeVisible();
   await expect(page.getByText('Allocation disabled',{exact:true})).toBeVisible();
   expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390);
@@ -74,6 +74,10 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
   await page.getByRole('button', { name: 'Simulate and sign' }).click();
   await expect(page.getByText('Available to withdraw 1 WHYPE')).toBeVisible({timeout:30000});
   await page.getByRole('combobox', { name: 'Operation' }).selectOption('withdraw');
+  await page.getByRole('textbox', { name: 'Amount' }).fill('1.01');
+  await page.getByRole('button', { name: 'Review transaction' }).click();
+  await expect(page.getByText('Amount exceeds available withdrawal liquidity.')).toBeVisible();
+  await expect(page.getByLabel('Transaction preview')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Amount' }).fill('0.25');
   await page.getByRole('button', { name: 'Review transaction' }).click();
   await page.getByRole('button', { name: 'Simulate and sign' }).click();

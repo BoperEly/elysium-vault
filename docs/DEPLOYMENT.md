@@ -12,7 +12,17 @@ Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` bindin
 
 ## Mainnet and testnet
 
-`node contracts/script/prepare-mainnet.mjs` is read-only. The mainnet manifest has no deployed vault factory and the Phase 3 contracts enforce a mainnet creation, deposit and allocation lock. A production release needs separately reviewed artifacts and explicit authorization. Build the separate testnet interface with `VITE_MODE=testnet`. Its signing actions need a verified factory and registry deployment on chain 99801.
+Live testnet deployment was skipped by the owner. Public testnet receipts and public wallet verification remain a release testing gap. Phase 6 transactions used loopback Anvil and Elysium Mainnet forks. Keep the live Mainnet manifest read-only.
+
+### Phase 6 locked review candidate
+
+`ProductionCandidateFactory` inherits the permanent factory guard and independently forces creation off. It requires canonical USDC and WHYPE, caps of 1,000 USDC and 10 WHYPE, a common guardian and zero strategy reviewer. A nonzero `reviewCommitment` identifies the reviewed constructor inputs and artifacts. It does not turn on any function. An activatable successor needs separate reviewed code and explicit owner authorization. Candidate deposits, strategy admission and performance fees are closed.
+
+1. Build with pinned Foundry and Solidity 0.8.30 using the Cancun target and 200 optimizer runs in `foundry.toml`. Run `forge build`, then `node contracts/script/prepare-mainnet.mjs`. The script validates Mainnet chain identity, token bytecode presence and decimals, and prints init-code and runtime-template hashes and a current gas quote. Set `CANDIDATE_RPC=https://elysium.drpc.org` to use the verified alternate read-only endpoint.
+2. Set `CANDIDATE_GUARDIAN` to the public guardian address to encode unsigned registry constructors. Configure the candidate bytes with `CANDIDATE_ASSET_REGISTRY`, `CANDIDATE_STRATEGY_REGISTRY` and `CANDIDATE_REVIEW_COMMITMENT`. For rehearsal, use the addresses from the disposable fork. The command emits zero-value deployment data without a sender, nonce or signature. Runtime-template hashes include immutable placeholders.
+3. To estimate gas, start Anvil on `127.0.0.1` with local chain ID `31337` and `--fork-block-number 14825990` against the verified Elysium Mainnet RPC. Deploy both registries only to that disposable Anvil fork with the canonical assets and zero reviewer. Pass those local addresses and a rehearsal review commitment to step 2, with `CANDIDATE_ANVIL` set to the loopback URL. The script uses `eth_estimateGas` against Anvil and uses the current Mainnet gas quote only for cost arithmetic.
+
+The rehearsal estimated 232,221 gas for `AssetRegistry`, 389,283 for `StrategyRegistry`, and 3,646,501 for `ProductionCandidateFactory`. The combined 4,268,005 gas at 501,350,000 wei per gas corresponds to approximately 0.00214 HYPE before a gas buffer. The quote came from Mainnet block 15,047,277. Re-estimate with reviewed inputs if a later release is authorized. No production transaction was sent.
 
 ## Direct withdrawal
 
