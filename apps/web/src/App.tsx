@@ -15,11 +15,10 @@ import { LoadingSkeleton } from './design-system/components';
 
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
-  : import.meta.env.VITE_MODE === 'testnet' ? 'testnet' : 'beta';
+  : import.meta.env.VITE_MODE === 'testnet' ? 'testnet' : 'production';
 export const localMode = mode === 'local';
 const testnetMode=import.meta.env.VITE_PUBLIC_BETA !== '1' && mode==='testnet';
-const betaMode=mode==='beta';
-const hostedBeta = betaMode && import.meta.env.VITE_PUBLIC_BETA === '1';
+const productionMode=mode==='production';
 const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
@@ -83,7 +82,7 @@ export function App() {
 
   const deployment = useQuery({
     queryKey: ['deployment',mode],
-    enabled: !betaMode && Boolean(rpc),
+    enabled: !productionMode && Boolean(rpc),
     refetchInterval: testnetMode && testnetDeployment ? 30_000 : false,
     queryFn: async () => {
       if (import.meta.env.VITE_PUBLIC_BETA !== '1' && testnetMode) {
@@ -143,19 +142,8 @@ export function App() {
     },
   });
   const network = useQuery({
-    queryKey: ['network', chainId], enabled: hostedBeta || Boolean(rpc), refetchInterval: 15000,
+    queryKey: ['network', chainId], enabled: Boolean(rpc), refetchInterval: 15000,
     queryFn: async () => {
-      if (hostedBeta) {
-        const endpoint = new URL('/network', import.meta.env.VITE_DISCOVERY_API);
-        const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
-        if (!response.ok) throw Error('Elysium network status is unavailable.');
-        const data = await response.json();
-        if (data.chainId !== chainId || !['connected','stale'].includes(data.status) || !/^\d+$/.test(data.block) ||
-          !Number.isSafeInteger(data.timestamp) || data.timestamp > Date.now()/1000+5) {
-          throw Error('Elysium network status is unverified.');
-        }
-        return { number: BigInt(data.block), timestamp: BigInt(data.timestamp), stale:data.status==='stale' || Date.now()/1000-data.timestamp>120 };
-      }
       const [id, block] = await Promise.all([rpc!.getChainId(), rpc!.getBlock()]);
       if (id !== chainId) throw Error('RPC chain identity mismatch.');
       if (!localMode && Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) throw Error('The RPC tip is stale.');
@@ -212,7 +200,7 @@ export function App() {
     },
   });
   const wrongNetwork = Boolean(address && walletChain !== chainId);
-  const ready = Boolean(!betaMode && deployment.data && !deployment.isError && address && !wrongNetwork && rpc && wallet.data &&
+  const ready = Boolean(!productionMode && deployment.data && !deployment.isError && address && !wrongNetwork && rpc && wallet.data &&
     network.isSuccess && !network.isError && !uncertain && Date.now() - network.dataUpdatedAt < 45000);
   const depositBlocked = testnetMode && (registryPause.data!==false || registryPause.isError);
   const showAmount = (value?: bigint) => value === undefined ? '—' : formatUnits(value, asset.decimals) + ' ' + asset.symbol;
@@ -344,7 +332,7 @@ export function App() {
     }}>{vaultAssets.map((token, index) => <option key={token.address} value={index}>{token.symbol}</option>)}</select></label>;
   }
 
-  const walletActions = betaMode ? <a className="button secondary" href={repo}>Source code</a> : address
+  const walletActions = address
     ? <><span className="account" title={address}>{short(address)}</span><button className="button secondary" onClick={() => disconnect.mutate({})}>Disconnect</button></>
     : <button className="button primary" disabled={connect.isPending || connectors.length === 0}
       onClick={() => connect.mutate({ connector: connectors.find(item => item.id !== 'injected') ?? connectors[0] })}>
@@ -352,9 +340,9 @@ export function App() {
 
   const online = network.isSuccess && !network.isError && !network.data?.stale;
   const lastUpdate = online ? new Date(network.dataUpdatedAt).toLocaleTimeString() : '—';
-  const networkLabel = localMode ? 'Local fork' : testnetMode ? 'Testnet 99801' : 'Mainnet Read-Only';
-  const notice = betaMode ? 'Vault transactions are disabled on mainnet.' : deployment.error ? errorText(deployment.error) :
-    !address ? testnetMode ? 'Connect a dedicated testnet wallet to manage a test vault.' : 'Connect a local development wallet to manage a vault.' : '';
+  const networkLabel = localMode ? 'Local fork' : testnetMode ? 'Testnet 99801' : 'Mainnet 99901';
+  const notice = deployment.error ? errorText(deployment.error) :
+    !address ? testnetMode ? 'Connect a dedicated testnet wallet to manage a test vault.' : productionMode ? 'Connect a wallet on Elysium Mainnet (chain 99901) to view your vault.' : 'Connect a local development wallet to manage a vault.' : productionMode ? 'Mainnet vault deployment is not yet live. Vault creation will be available once a verified mainnet factory is deployed.' : '';
   const status = <>
     {wrongNetwork && <div className="notice warn">Your wallet is on a different network. <button className="button secondary" onClick={() => switchChain.mutate({ chainId })}>Switch network</button></div>}
     {(!online && network.isError) && <div className="notice warn">RPC unavailable. Live data and transactions are paused. <button className="text-button" onClick={() => void network.refetch()}>Retry</button></div>}
@@ -445,7 +433,7 @@ export function App() {
   else if (route === 'security') body = <><section className="panel prose"><h2>Custody and strategy risk</h2>
     <p>Only the owner can withdraw. The guardian can pause deposits and new allocations. The factory has no custody of vault balances. A vault remains subject to the deposit token’s controls, and liquidity positions can lose money or become illiquid.</p>
     <p>Allocation stays disabled until price checks, withdrawal liquidity and adapter security are independently reviewed. The current application has not received an independent security audit.</p><a className="text-button" href="#emergency">Emergency withdrawal</a></section><Suspense fallback={<p>Loading risk dashboard…</p>}><YieldDiscovery riskOnly /></Suspense></>;
-  else if (route === 'docs') body = <section className="panel prose">{betaMode ? <><h2>Using the public beta</h2><p>Explore blocks, protocol deployments, market observations and screening decisions on Elysium Mainnet. The strategy and risk pages show the source and age of the samples.</p></> : testnetMode ? <><h2>Using Elysium Testnet</h2><p>Use a dedicated wallet on chain 99801. Vault creation becomes available after the approved testnet deployment is verified. The native asset of the test network is test HYPE.</p></> : <><h2>Start with a local fork</h2><p>Run the deployment commands in the repository README. Connect a dedicated development wallet to chain 31337 and create a personal vault. For WHYPE, select native HYPE to wrap on deposit or unwrap on withdrawal.</p></>}
+  else if (route === 'docs') body = <section className="panel prose">{productionMode ? <><h2>Using Elysium Vault</h2><p>Connect a wallet on Elysium Mainnet (chain 99901). Network status, protocol deployments, market observations and screening decisions are live. Vault creation requires a verified mainnet factory deployment, which is not yet live.</p></> : testnetMode ? <><h2>Using Elysium Testnet</h2><p>Use a dedicated wallet on chain 99801. Vault creation becomes available after the approved testnet deployment is verified. The native asset of the test network is test HYPE.</p></> : <><h2>Start with a local fork</h2><p>Run the deployment commands in the repository README. Connect a dedicated development wallet to chain 31337 and create a personal vault. For WHYPE, select native HYPE to wrap on deposit or unwrap on withdrawal.</p></>}
     <h2>Withdraw directly</h2><p>Use the verified vault address, immutable owner and vault ABI. Call withdraw with an amount in base units or withdrawAll after the position is closed. The boolean parameter selects native unwrapping for a WHYPE vault.</p>
     <a className="text-button" href="https://elysium.kinetiq.xyz/docs/connecting-to-elysium" target="_blank" rel="noreferrer">Kinetiq network documentation ↗</a></section>;
   else if (route === 'emergency') body = <section className="panel form-panel"><h2>Emergency withdrawal</h2>
@@ -484,11 +472,10 @@ export function App() {
       <div className="side-status"><span><i className={online ? 'online' : ''} />{online ? 'RPC connected' : 'RPC unavailable'}</span><small>Block {online ? network.data.number?.toLocaleString() : '—'}</small><small>Updated {lastUpdate}</small></div></aside>
     <main>
       {route !== 'landing' && <div className="page-heading"><span className="eyebrow">ELYSIUM VAULT</span><h1>{route === 'fund' ? 'Deposit & withdraw' : route === 'emergency' ? 'Emergency withdrawal' : titles[route] ?? 'Page unavailable'}</h1></div>}
-      {betaMode && <div className="release-labels" aria-label="Public release status"><span>Public Beta</span><span>Mainnet Read-Only</span><span>Production Deposits Disabled</span></div>}
       {testnetMode && <div className="notice" aria-label="Testnet release status"><strong>TESTNET · TEST ASSETS ONLY</strong> · No yield. {testnetDeployment ? 'Use a dedicated test wallet.' : 'Vault deployment is awaiting approval.'}</div>}
       {status}{body}
       {transaction && <section role="status" className="notice tx-state"><span>{transaction}</span>{hash && <code>{hash}</code>}{uncertain && <button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}</section>}
-      {confirm && <section className="panel preview" aria-label="Transaction preview"><h2>Transaction preview</h2><p>{preview}</p><p>Chain {chainId} · {testnetMode ? "Test HYPE gas only" : "Local development gas only"}</p>
+      {confirm && <section className="panel preview" aria-label="Transaction preview"><h2>Transaction preview</h2><p>{preview}</p><p>Chain {chainId} · {testnetMode ? "Test HYPE gas only" : productionMode ? "HYPE gas on Elysium Mainnet" : "Local development gas only"}</p>
         <div className="actions"><button className="button secondary" onClick={() => setConfirm(null)}>Cancel</button>
           <button className="button primary" disabled={!ready || pending} onClick={() => void execute()}>Simulate and sign</button></div></section>}
       <footer><span>{brand}</span><a href={repo}>Public source repository</a></footer>

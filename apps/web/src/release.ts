@@ -4,7 +4,7 @@ import testnetConfig from '../../../deployments/testnet.json';
 export function releaseMode(configuration: string | undefined, development: boolean, host: string) {
   if (configuration==='local' && development && ['localhost','127.0.0.1'].includes(host)) return 'local';
   if (configuration==='testnet') return 'testnet';
-  return 'beta';
+  return 'production';
 }
 
 export const testnetChain=import.meta.env.VITE_PUBLIC_BETA === '1' ? null : defineChain({
