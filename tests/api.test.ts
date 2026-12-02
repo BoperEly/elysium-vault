@@ -1,5 +1,25 @@
 import { expect, it, vi } from 'vitest';
-import { handle, updateIndex } from '../apps/api/src/index';
+import worker, { handle, updateIndex } from '../apps/api/src/index';
+
+it('allows the configured beta origin and protects every browser response', async () => {
+  const origin = 'https://beta.pages.dev';
+  const env = { BETA_ORIGIN: origin };
+  const endpoint = 'https://api.workers.dev/health';
+  const reply = await worker.fetch(new Request(endpoint, { headers: { Origin: origin } }), env);
+  expect(reply.status).toBe(200);
+  expect(reply.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+  expect(reply.headers.get('Vary')).toBe('Origin');
+  expect(reply.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  for (const untrusted of ['null', origin + '.invalid', 'http://127.0.0.1:5175']) {
+    const rejected = await worker.fetch(new Request(endpoint, { headers: { Origin: untrusted } }), env);
+    expect(rejected.status).toBe(403);
+    expect(rejected.headers.has('Access-Control-Allow-Origin')).toBe(false);
+  }
+  const post = await worker.fetch(new Request(endpoint, { method: 'POST', headers: { Origin: origin } }), env);
+  expect(post.status).toBe(405);
+  expect(post.headers.get('Allow')).toBe('GET');
+  expect((await worker.fetch(new Request(endpoint), env)).status).toBe(200);
+});
 
 const request = (path: string, method = 'GET') => new Request('https://worker.invalid' + path, { method });
 it('provides health and verified protocol statuses in read-only mode', async () => {

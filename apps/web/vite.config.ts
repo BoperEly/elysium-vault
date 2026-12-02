@@ -1,11 +1,32 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 
-export default defineConfig({
-  envDir: fileURLToPath(new URL('../../', import.meta.url)),
+const envDir = fileURLToPath(new URL('../../', import.meta.url));
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir);
+  const publicBeta = env.VITE_PUBLIC_BETA === '1';
+  const rpcOrigin = 'https://rpc.elysium.kinetiq.xyz';
+  const api = env.VITE_DISCOVERY_API ? new URL(env.VITE_DISCOVERY_API) : null;
+  if (publicBeta && (env.VITE_MODE || (env.VITE_ELYSIUM_RPC && env.VITE_ELYSIUM_RPC !== rpcOrigin) ||
+    !api || api.protocol !== 'https:' || !api.hostname.endsWith('.workers.dev') || api.href !== api.origin + '/')) {
+    throw Error('Public beta requires the official RPC, an HTTPS workers.dev API origin and the default release mode.');
+  }
+  const connectSources = [rpcOrigin, api?.origin].filter(Boolean).join(' ');
+  const headers = [
+    '/*',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: no-referrer',
+    '  X-Frame-Options: DENY',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
+    `  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${connectSources}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`,
+    '',
+  ].join('\n');
+  return {
+  envDir,
   plugins: [react(), tailwind(), {
     name: 'loopback-deployment',
     configureServer(server) {
@@ -23,11 +44,19 @@ export default defineConfig({
         );
       });
     },
+  }, {
+    name: 'public-beta-headers',
+    apply: 'build',
+    generateBundle() {
+      if (publicBeta) this.emitFile({ type: 'asset', fileName: '_headers', source: headers });
+    },
   }],
   build: {
+    license: { fileName: 'THIRD_PARTY_LICENSES.md' },
     rollupOptions: { output: { manualChunks(id) {
       if (id.includes('node_modules') && /recharts|d3-|victory-vendor/.test(id)) return 'charts';
       if (id.includes('node_modules') && /wagmi|viem|@tanstack|ox@/.test(id)) return 'ethereum';
     } } },
   },
+  };
 });

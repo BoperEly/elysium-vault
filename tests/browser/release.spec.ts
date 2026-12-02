@@ -39,3 +39,38 @@ test('testnet build awaits a chain-checked approved deployment', async ({ page }
   await expect(page.getByRole('button', { name:'Review vault creation' })).toBeDisabled();
   await expect(page.getByLabel('Public release status')).toHaveCount(0);
 });
+
+test('deployed beta shows current RPC evidence and recovers from a failed market request', async ({ page, request }) => {
+  const origin = process.env.PUBLIC_BETA_URL;
+  const api = process.env.PUBLIC_API_URL;
+  test.skip(!origin || !api, 'Provide the deployed Pages and Worker origins');
+  const loopbackRequests: string[] = [];
+  page.on('request', sent => {
+    if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(sent.url()).hostname)) loopbackRequests.push(sent.url());
+  });
+  const loaded = await page.goto(origin + '/#landing');
+  expect(loaded?.ok()).toBe(true);
+  expect(loaded?.headers()['content-security-policy']).toContain('frame-ancestors');
+  await expect(page.locator('.side-status')).toContainText('RPC connected');
+  await expect(page.locator('.side-status')).toContainText(/Block [\d,]+/);
+  const health = await request.get(api + '/health', { headers: { Origin: origin! } });
+  expect(health.status()).toBe(200);
+  expect(health.headers()['access-control-allow-origin']).toBe(origin);
+  expect(await health.json()).toMatchObject({ mode:'read-only', indexConfigured:false });
+
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const discovery = api + '/discovery';
+  await page.route(discovery, async route => {
+    await gate;
+    await route.abort('failed');
+  });
+  await page.goto(origin + '/#strategies');
+  await expect(page.getByText('Loading market evidence…')).toBeVisible();
+  release();
+  await expect(page.getByText('Live discovery is unavailable.', { exact:false })).toBeVisible();
+  await page.unroute(discovery);
+  await page.getByRole('button', { name:'Retry discovery' }).click();
+  await expect(page.locator('.discovery-item').first()).toBeVisible();
+  expect(loopbackRequests).toEqual([]);
+});

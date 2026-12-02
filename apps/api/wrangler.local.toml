@@ -4,6 +4,7 @@ compatibility_date = "2026-11-15"
 
 [vars]
 RPC_URL = "https://rpc.elysium.kinetiq.xyz"
+LOCAL_ORIGINS = "http://127.0.0.1:5173,http://127.0.0.1:5175,http://localhost:5173,http://localhost:5175"
 
 # Fixture binding for Wrangler --local only. This ID never identifies a hosted database.
 [[d1_databases]]

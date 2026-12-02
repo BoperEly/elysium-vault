@@ -40,12 +40,22 @@ export function localDeployment(value: unknown): LocalDeployment {
     assetRegistry: address('assetRegistry'), strategyRegistry: address('strategyRegistry') };
 }
 
-export function appChain(local: boolean, mainnetRpc = mainnet.rpcUrl) {
+export function publicElysiumChain(mainnetRpc = mainnet.rpcUrl) {
   return defineChain({
-    id: local ? developmentChainId : mainnet.chainId,
-    name: local ? 'Elysium · Local fork' : mainnet.name,
+    id: mainnet.chainId,
+    name: mainnet.name,
     nativeCurrency: mainnet.native,
-    rpcUrls: { default: { http: [local ? loopbackRpc : mainnetRpc] } },
-    ...(local ? {} : { blockExplorers: { default: { name: 'Kinetiq', url: mainnet.explorerUrl } } }),
+    rpcUrls: { default: { http: [mainnetRpc] } },
+    blockExplorers: { default: { name: 'Kinetiq', url: mainnet.explorerUrl } },
+  });
+}
+
+export function appChain(local: boolean, mainnetRpc = mainnet.rpcUrl) {
+  if (!local) return publicElysiumChain(mainnetRpc);
+  return defineChain({
+    id: developmentChainId,
+    name: 'Elysium · Local fork',
+    nativeCurrency: mainnet.native,
+    rpcUrls: { default: { http: [loopbackRpc] } },
   });
 }

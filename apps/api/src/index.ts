@@ -21,6 +21,8 @@ interface Database {
 export interface Env extends DiscoveryEnv {
   RPC_URL?: string;
   RPC_FALLBACK?: string;
+  BETA_ORIGIN?: string;
+  LOCAL_ORIGINS?: string;
   DB?: Database;
   INDEX_FACTORY?: string;
   INDEX_START?: string;
@@ -35,7 +37,7 @@ const limiter = new Map<string, { expires: number; remaining: number }>();
 const maximumRate = 60;
 const historyRetentionSeconds = 7 * 24 * 60 * 60;
 const json = (data: unknown, status = 200, ttl = 0) => Response.json(data, {
-  status, headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': ttl ? 'public, max-age=' + ttl : 'no-store' },
+  status, headers: { 'Cache-Control': ttl ? 'public, max-age=' + ttl : 'no-store' },
 });
 
 function rateAllowed(client: string, now = Date.now()) {
@@ -61,15 +63,22 @@ function indexConfig(env: Env) {
 
 async function chain(env: Env) {
   const urls = [...new Set([env.RPC_URL || mainnet.rpcUrl, env.RPC_FALLBACK].filter((url): url is string => Boolean(url)))];
-  for (const url of urls) {
+  for (const [provider,url] of urls.entries()) {
     const rpc = createPublicClient({ transport: http(url, { timeout: 6000, retryCount: 0 }) });
     try {
-      if (await rpc.getChainId() !== mainnet.chainId) continue;
+      if (await rpc.getChainId() !== mainnet.chainId) {
+        console.warn(JSON.stringify({ event:'rpc_wrong_chain', provider }));
+        continue;
+      }
       const latest = await rpc.getBlock();
-      if (!latest.number || Math.abs(Date.now() / 1000 - Number(latest.timestamp)) > 120) continue;
+      if (!latest.number || Math.abs(Date.now() / 1000 - Number(latest.timestamp)) > 120) {
+        console.warn(JSON.stringify({ event:'rpc_tip_unavailable', provider }));
+        continue;
+      }
       return { latest, rpc };
-    } catch {
-      // Try the configured, chain-checked fallback.
+    } catch (error) {
+      const status = error instanceof Error && 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+      console.warn(JSON.stringify({ event:'rpc_failure', provider, name:error instanceof Error ? error.name : 'unknown', status }));
     }
   }
   throw Error('Elysium RPC unavailable');
@@ -185,11 +194,26 @@ export async function handle(request: Request, env: Env) {
 
 export default {
   async fetch(request: Request, env: Env) {
-    try { return await handle(request, env); }
-    catch (error) {
-      console.error(JSON.stringify({ event: 'api_error', message: error instanceof Error ? error.name : 'unknown' }));
-      return json({ error: 'Read service unavailable' }, 503);
+    const origin = request.headers.get('Origin');
+    const allowed = origin !== null && (origin === env.BETA_ORIGIN || env.LOCAL_ORIGINS?.split(',').includes(origin));
+    let response: Response;
+    if (origin !== null && !allowed) {
+      response = json({ error: 'Origin not allowed' }, 403);
+    } else {
+      try { response = await handle(request, env); }
+      catch (error) {
+        console.error(JSON.stringify({ event: 'api_error', message: error instanceof Error ? error.name : 'unknown' }));
+        response = json({ error: 'Read service unavailable' }, 503);
+      }
     }
+    response.headers.set('Vary', 'Origin');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('Referrer-Policy', 'no-referrer');
+    response.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    if (allowed) response.headers.set('Access-Control-Allow-Origin', origin);
+    if (response.status === 405) response.headers.set('Allow', 'GET');
+    if (response.status === 429) response.headers.set('Retry-After', '60');
+    return response;
   },
   async scheduled(event: {scheduledTime?:number}, env: Env) {
     const { latest, rpc } = await chain(env);

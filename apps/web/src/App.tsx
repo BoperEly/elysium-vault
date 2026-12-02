@@ -11,11 +11,13 @@ const LendingMarkets=lazy(()=>import('./LendingMarkets').then(m=>({default:m.Len
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 import protocolData from '../../../deployments/protocols.json';
 
-export const mode = releaseMode(import.meta.env.VITE_MODE, import.meta.env.DEV, window.location.hostname);
+export const mode = import.meta.env.DEV
+  ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
+  : import.meta.env.VITE_MODE === 'testnet' ? 'testnet' : 'beta';
 export const localMode = mode === 'local';
-const testnetMode=mode==='testnet';
+const testnetMode=import.meta.env.VITE_PUBLIC_BETA !== '1' && mode==='testnet';
 const betaMode=mode==='beta';
-const chainId = localMode ? developmentChainId : testnetMode ? testnetChain.id : mainnet.chainId;
+const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
 const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)','function cap(address) view returns (uint256)']);
@@ -79,7 +81,7 @@ export function App() {
     queryKey: ['deployment',mode],
     enabled: !betaMode && Boolean(rpc),
     queryFn: async () => {
-      if (testnetMode) {
+      if (import.meta.env.VITE_PUBLIC_BETA !== '1' && testnetMode) {
         const verified = testnetDeployment;
         if (!verified) throw Error('Testnet vault deployment is awaiting owner approval.');
         if (await rpc!.getChainId()!==99801) throw Error('Unexpected testnet chain.');
@@ -105,6 +107,7 @@ export function App() {
         }
         return verified;
       }
+      if (!import.meta.env.DEV || !localMode) throw Error('Local vaults require the development server.');
       const response = await fetch('/local.json', { cache: 'no-store' });
       if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) throw Error('Local deployment manifest is missing.');
       const result = localDeployment(await response.json());
@@ -121,6 +124,17 @@ export function App() {
   const network = useQuery({
     queryKey: ['network', chainId], enabled: Boolean(rpc), refetchInterval: 15000,
     queryFn: async () => {
+      if (betaMode && import.meta.env.VITE_PUBLIC_BETA === '1') {
+        const endpoint = new URL('/network', import.meta.env.VITE_DISCOVERY_API);
+        const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
+        if (!response.ok) throw Error('Elysium network status is unavailable.');
+        const data = await response.json();
+        if (data.chainId !== chainId || data.status !== 'connected' || !/^\d+$/.test(data.block) ||
+          !Number.isSafeInteger(data.timestamp) || Math.abs(Date.now() / 1000 - data.timestamp) > 120) {
+          throw Error('Elysium network status is stale or unverified.');
+        }
+        return { number: BigInt(data.block), timestamp: BigInt(data.timestamp) };
+      }
       const [id, block] = await Promise.all([rpc!.getChainId(), rpc!.getBlock()]);
       if (id !== chainId) throw Error('RPC chain identity mismatch.');
       if (!localMode && Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) throw Error('The mainnet RPC tip is stale.');

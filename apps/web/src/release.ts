@@ -7,7 +7,7 @@ export function releaseMode(configuration: string | undefined, development: bool
   return 'beta';
 }
 
-export const testnetChain=defineChain({
+export const testnetChain=import.meta.env.VITE_PUBLIC_BETA === '1' ? null : defineChain({
   id:99801,name:'Kinetiq Elysium Testnet',nativeCurrency:{name:'Test HYPE',symbol:'HYPE',decimals:18},
   rpcUrls:{default:{http:[testnetConfig.rpcUrl]}},
   blockExplorers:{default:{name:'Kinetiq Testnet',url:testnetConfig.explorerUrl}},
@@ -33,5 +33,6 @@ export function approvedTestnetDeployment(value:unknown) {
     factoryHash:fingerprint('factoryHash'),assetRegistryHash:fingerprint('assetRegistryHash'),strategyRegistryHash:fingerprint('strategyRegistryHash') };
 }
 
-export const testnetAssets=testnetConfig.assets.map(item=>({...item,address:getAddress(item.address.toLowerCase())}));
-export const testnetDeployment=approvedTestnetDeployment(testnetConfig.approvedDeployment);
+export const testnetAssets=import.meta.env.VITE_PUBLIC_BETA === '1' ? [] :
+  testnetConfig.assets.map(item=>({...item,address:getAddress(item.address.toLowerCase())}));
+export const testnetDeployment=import.meta.env.VITE_PUBLIC_BETA === '1' ? null : approvedTestnetDeployment(testnetConfig.approvedDeployment);

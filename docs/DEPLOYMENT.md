@@ -6,9 +6,9 @@ Build with Foundry and run the loopback Anvil commands in the README. Use chain 
 
 ## Static site and API
 
-Use a Cloudflare Pages Free project with Node 24.17.0 and pnpm 11.25.0. Build using `pnpm install --frozen-lockfile && pnpm build` from the repository root and set the output directory to `apps/web/dist`. Leave `VITE_MODE` unset when hosting. The application uses public RPC directly for its read-only network view.
+The public beta uses the existing Cloudflare Pages project and Worker API on Cloudflare Free. Build the existing static frontend with Node 24.17.0 and pnpm 11.25.0. Set `VITE_PUBLIC_BETA=1` and `VITE_DISCOVERY_API=https://elysium-vault-api.boperely-elysium.workers.dev`, and leave `VITE_MODE` and `VITE_ELYSIUM_RPC` unset. The production build fetches network status and market discovery from the Worker. The build generates a Pages `_headers` file that allows the configured public origins and includes the browser bundle dependency licenses.
 
-Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` binding. Set the public Pages build variable `VITE_DISCOVERY_API` to the HTTPS `workers.dev` origin after the hosted API passes its health checks. Leave `INDEX_FACTORY` and `INDEX_START` unset for the beta. A configured public RPC fallback must match chain ID and tip freshness. Current deployments have no automatic publishing step.
+Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` binding. The Worker accepts cross-origin browser reads from `https://elysium-vault-5r9.pages.dev`. Leave `INDEX_FACTORY` and `INDEX_START` unset for the beta. A configured public RPC fallback must match chain ID and tip freshness. Deploy Pages by direct upload using `wrangler pages deploy ./dist --project-name elysium-vault --branch main` from `apps/web`. The GitHub repository and Pages project use separate publication steps.
 
 ## Mainnet and testnet
 

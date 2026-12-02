@@ -2,6 +2,8 @@
 
 Elysium Vault is an original personal-vault application for Kinetiq Elysium. The initial implementation supports owner-controlled idle deposits and withdrawals on a loopback Anvil fork with canonical WHYPE and USDC. The default web build is a read-only mainnet explorer. Strategy allocation and public deposits are disabled.
 
+**Experimental and unaudited.** The public beta shows read-only mainnet evidence and does not connect a signing wallet. Rates and liquidity observations are research inputs. Original code is distributed under the MIT License. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security disclosures](SECURITY.md)
+
 ## Start locally
 
 Required tools are Node.js 24.17.0 LTS, pnpm 11.25.0 and Foundry 1.9.0. Commands use PowerShell. Use `pnpm` on Unix.
