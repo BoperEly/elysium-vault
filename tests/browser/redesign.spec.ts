@@ -83,7 +83,7 @@ test('vault product pages are separate from all live market pairs', async ({page
   }
   await page.goto(preview+'/#landing');
   const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
-  await page.getByRole('link',{name:'Open app',exact:true}).click();
+  await page.getByRole('link',{name:'Launch app',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Earn',level:1})).toBeVisible();
   const nav=page.getByRole('navigation',{name:'Primary'});
   await expect(nav.getByRole('link',{name:'Activity'})).toBeVisible();
@@ -137,7 +137,7 @@ test('compiled public build stays read-only and recovers from discovery failure'
     const response=await fetch(route.request().url(),{signal:AbortSignal.timeout(8000)});
     await route.fulfill({status:response.status,json:await response.json(),headers:{'access-control-allow-origin':origin}});
   });
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:320,height:844});
   await page.goto(build+'/');
   await expect(page).toHaveTitle('Erolend');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href','https://erolend.xyz/');
@@ -152,7 +152,19 @@ test('compiled public build stays read-only and recovers from discovery failure'
     expect(response.ok()).toBe(true);
     expect(response.headers()['content-type']).toContain(contentType);
   }
-  await page.getByRole('link',{name:'Open app'}).click();
+  const rightNav=page.locator('.landing-actions').getByRole('link');
+  await expect(rightNav.nth(0)).toHaveAccessibleName('Erolend on X');
+  await expect(rightNav.nth(1)).toHaveAccessibleName('Erolend on GitHub');
+  await expect(rightNav.nth(2)).toHaveText('Launch app');
+  for (const [index,url] of ['https://x.com/erolend','https://github.com/BoperEly/elysium-vault'].entries()) {
+    await expect(rightNav.nth(index)).toHaveAttribute('href',url);
+    await expect(rightNav.nth(index)).toHaveAttribute('target','_blank');
+    await expect(rightNav.nth(index)).toHaveAttribute('rel','noopener noreferrer');
+    await expect(rightNav.nth(index)).toHaveAttribute('title',/Erolend on/);
+  }
+  expect(await page.locator('.landing-header').evaluate(header=>header.scrollWidth)).toBe(320);
+  await expect(page.locator('.hero').getByRole('link',{name:'Docs'})).toBeVisible();
+  await page.getByRole('link',{name:'Launch app'}).click();
   await expect(page).toHaveURL(/#earn$/);
   await expect(page).toHaveTitle('Earn | Erolend');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',/verified lending market observations/);
