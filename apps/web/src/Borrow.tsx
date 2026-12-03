@@ -72,6 +72,7 @@ export function Borrow() {
   const market=markets.find(({row})=>row.id===selected);
   return <section className="borrow-content" aria-label="Borrow markets">
     <p className="notice" role="note"><strong>Read-only markets.</strong> Borrowing and collateral transactions are currently unavailable.</p>
+    <a className="text-button" href="#portfolio">View your Kinlend position</a>
     <div className="market-toolbar borrow-toolbar">
       <label className="input-with-icon"><Search aria-hidden="true"/><input type="search" aria-label="Search borrow markets" placeholder="Search assets" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <label className="check"><input type="checkbox" checked={liquidOnly} onChange={event=>setLiquidOnly(event.target.checked)}/> With observed liquidity</label>

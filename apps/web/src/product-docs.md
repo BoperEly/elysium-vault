@@ -89,7 +89,7 @@ To begin:
 4. Review the available asset information and market details.
 5. Read the relevant risks before considering any future transaction.
 
-A compatible wallet may be connected where supported.
+Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio reads native HYPE, canonical USDC and WHYPE, and your position in Kinlend’s WHYPE/USDC market.
 
 Wallet connection allows the application to access the public wallet address and supported wallet information. Connecting a wallet does not itself transfer assets.
 

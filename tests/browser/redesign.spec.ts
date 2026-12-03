@@ -135,11 +135,11 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await page.goto(build+'/?mode=local#create');
   await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
   await expect(page.getByText('Public Beta',{exact:true})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Connect wallet'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Connect wallet'})).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Review vault creation'})).toHaveCount(0);
   for (const route of ['fund','emergency','settings']) {
     await page.goto(build+'/?mode=local#'+route);
-    await expect(page.getByRole('button',{name:/connect wallet|review transaction|review strategy exit|revoke executor/i})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/review transaction|review strategy exit|revoke executor/i})).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   expect((await request.get(build+'/local.json')).headers()['content-type']).not.toContain('application/json');
@@ -153,9 +153,71 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await expect(asset).toBeVisible();
   expect(await asset.evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('.side-status')).toHaveCount(0);
-  await page.getByRole('button',{name:'Wallet access'}).click();
-  await expect(page.getByRole('dialog',{name:'Wallet access'})).toContainText('Mainnet is read-only');
+  await page.getByRole('button',{name:'Connect wallet'}).click();
+  await expect(page.getByRole('dialog',{name:'Connect wallet'})).toContainText('Connect to view your balances and positions on Elysium Mainnet.');
   expect(sent).toEqual([]);
+});
+
+test('Mainnet wallet reads real balances and follows account and network changes', async ({page}) => {
+  test.skip(!build,'Start Vite preview for the compiled public-beta build');
+  const first='0x0000000000000000000000000000000000000001';
+  const second='0x0000000000000000000000000000000000000002';
+  const methods:string[]=[];
+  await page.exposeFunction('recordWalletMethod',(method:string)=>methods.push(method));
+  await page.addInitScript(({first})=>{
+    const app=window as unknown as {recordWalletMethod:(method:string)=>Promise<number>};
+    let chain='0x1';
+    let accounts:string[]=[];
+    const listeners=new Map<string,Set<(value:unknown)=>void>>();
+    function emit(event:string,value:unknown) {
+      listeners.get(event)?.forEach(listener=>listener(value));
+    }
+    window.addEventListener('browser-test-account',event=>{
+      accounts=[(event as CustomEvent<string>).detail];
+      emit('accountsChanged',accounts);
+    });
+    Object.defineProperty(window,'ethereum',{value:{
+      isMetaMask:true,
+      on(event:string,listener:(value:unknown)=>void) {
+        if (!listeners.has(event)) listeners.set(event,new Set());
+        listeners.get(event)?.add(listener);
+      },
+      removeListener(event:string,listener:(value:unknown)=>void) {listeners.get(event)?.delete(listener);},
+      async request({method,params}:{method:string;params?:{chainId:string}[]}) {
+        await app.recordWalletMethod(method);
+        if (method==='eth_chainId') return chain;
+        if (method==='eth_accounts') return accounts;
+        if (method==='eth_requestAccounts') return accounts=[first];
+        if (method==='wallet_switchEthereumChain' && params?.[0]?.chainId==='0x1863d') {
+          chain=params[0].chainId;
+          emit('chainChanged',chain);
+          return null;
+        }
+        throw Object.assign(Error(method),{code:4200});
+      },
+    }});
+  },{first});
+  await page.goto(build+'/#portfolio');
+  await page.getByRole('button',{name:'Connect wallet',exact:true}).first().click();
+  await page.getByRole('button',{name:'Continue with wallet'}).click();
+  await expect(page.getByText('Switch networks to view the portfolio')).toBeVisible();
+  await page.getByRole('button',{name:'Switch network'}).click();
+  await expect(page.getByText(first,{exact:true})).toBeVisible();
+  const balances=page.getByRole('table',{name:'Wallet balances'});
+  for (const symbol of ['HYPE','USDC','WHYPE']) {
+    await expect(balances.getByRole('cell',{name:new RegExp(`^\\d+(?:\\.\\d+)? ${symbol}$`)}))
+      .toBeVisible({timeout:25_000});
+  }
+  await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
+  await expect(page.getByRole('button',{name:'Sign on local fork'})).toHaveCount(0);
+  await page.evaluate(address=>window.dispatchEvent(new CustomEvent('browser-test-account',{detail:address})),second);
+  await expect(page.getByText(second,{exact:true})).toBeVisible();
+  await expect(page.getByText(first,{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Disconnect',exact:true}).click();
+  await expect(page.getByText('Connect a wallet to view your portfolio',{exact:true})).toBeVisible();
+  expect(methods).toContain('eth_requestAccounts');
+  expect(methods).toContain('wallet_switchEthereumChain');
+  expect(methods.filter(method=>/^(eth_send|eth_sign|personal_sign|wallet_send)/.test(method))).toEqual([]);
 });
 
 test('reduced motion keeps controls and evidence visible without entrance animations',async ({page})=>{

@@ -1,6 +1,6 @@
 # Production release design v1
 
-Design for separate review. The locked `ProductionCandidateFactory`, its bytecode, and the mainnet manifest are preserved. This design has no deployable successor artifacts and no activation authority.
+Design for separate review. The separately versioned V1 implementation and its deployment evidence are tracked in [Financial release readiness](FINANCIAL_READINESS.md). The locked `ProductionCandidateFactory`, its bytecode, and the mainnet manifest are preserved.
 
 ## Release scope
 

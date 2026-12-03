@@ -15,6 +15,7 @@ import { pageTitle, Workspace } from './Workspace';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
 const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
+const FinancialPortfolio=lazy(()=>import('./FinancialPortfolio').then(m=>({default:m.FinancialPortfolio})));
 
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
@@ -68,7 +69,7 @@ export function App() {
   const disconnect = useDisconnect();
   const switchChain = useSwitchChain();
   const rpc = usePublicClient({ chainId });
-  const wallet = useWalletClient({ chainId });
+  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode} });
 
   useEffect(() => {
     const listener = () => {
@@ -76,7 +77,6 @@ export function App() {
       setMenu(false);
       setConnectOpen(false);
       setConfirm(null);
-      setConnectOpen(false);
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', listener);
@@ -350,8 +350,9 @@ export function App() {
     </label>;
   }
 
-  const connector=connectors.find(item=>item.id!=='injected') ?? connectors[0];
-  const walletActions = betaMode ? <button className="button primary" aria-haspopup="dialog" onClick={()=>setConnectOpen(true)}>Wallet access</button> : address
+  const discoveredConnectors=connectors.filter(item=>item.id!=='injected');
+  const walletOptions=discoveredConnectors.length?discoveredConnectors:connectors;
+  const walletActions = address
     ? <><span className="account" title={address}>{short(address)}</span><button className="button secondary" onClick={()=>disconnect.mutate({})}>Disconnect</button></>
     : <button className="button primary" aria-haspopup="dialog" disabled={connect.isPending}
         onClick={()=>setConnectOpen(true)}>{connect.isPending?'Connecting…':'Connect wallet'}</button>;
@@ -394,7 +395,6 @@ export function App() {
   </section>;
 
   const publicVaults:Record<string,{title:string;description:string}>={
-    portfolio:{title:'Personal vaults are unavailable on Mainnet',description:'Vault creation, deposits, withdrawals, and signing are disabled in this release.'},
     create:{title:'Vault creation is unavailable on Mainnet',description:'There is no production vault factory available through this application.'},
     fund:{title:'Deposits and withdrawals are unavailable on Mainnet',description:'There is no production vault deployment to fund or withdraw from.'},
     emergency:{title:'No production vault to recover',description:'Emergency recovery is available only when the owner has a verified vault on a supported deployment.'},
@@ -419,6 +419,11 @@ export function App() {
       <p>Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.</p>
       <a className="text-button" href="#docs/personal-vaults">Docs</a>
     </section></div>;
+  } else if (route==='portfolio' && betaMode) {
+    body=<Suspense fallback={<Skeleton label="Loading portfolio…"/>}>
+      <FinancialPortfolio key={address} address={address} rpc={rpc} local={false} correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
+      <p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>
+    </Suspense>;
   } else if (betaMode && publicVaults[route]) {
     const message=publicVaults[route];
     body=<div className="availability"><Empty title={message.title}>
@@ -453,7 +458,9 @@ export function App() {
         {vault.data&&<a className="button secondary" href="#fund">Deposit or withdraw</a>}</div>
       <div className="action-strip"><a className="text-button" href="#history">Transaction history</a><a className="text-button" href="#emergency">Emergency withdrawal</a></div>
       {vault.data&&<a className="text-button" href="#analytics">View vault balances and analytics</a>}
-    </section></>;
+    </section>{route==='portfolio'&&localMode&&<Suspense fallback={<Skeleton label="Loading direct market positions…"/>}>
+      <FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
+    </Suspense>}</>;
   } else if (route==='create') {
     body=<section className="form-panel"><p>Choose an asset. The connected wallet will be the immutable owner.</p>
       {notice&&<p className="notice">{notice}</p>}{assetPicker()}
@@ -549,17 +556,15 @@ export function App() {
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}
     </section>}
     {body}
-    {betaMode&&connectOpen&&<Dialog title="Wallet access" kind="wallet-dialog" onClose={()=>setConnectOpen(false)}>
-      <h3>Mainnet is read-only</h3><p>Wallet connection, deposits, and signing are unavailable in this release.</p>
-      <div className="actions"><button className="button primary" onClick={()=>setConnectOpen(false)}>Done</button></div>
-    </Dialog>}
-    {!betaMode&&connectOpen&&<Dialog title="Connect wallet" kind="transaction-dialog wallet-dialog" onClose={()=>setConnectOpen(false)}>
-      <p>Use an injected wallet for {networkLabel}. Review connection requests in your wallet.</p>
+    {connectOpen&&<Dialog title="Connect wallet" kind="transaction-dialog wallet-dialog" onClose={()=>setConnectOpen(false)}>
+      <p>{betaMode?'Connect to view your balances and positions on Elysium Mainnet.':'Use an injected wallet for '+networkLabel+'. Review connection requests in your wallet.'}</p>
       <div className="actions">
         <button className="button secondary" onClick={()=>setConnectOpen(false)}>Cancel</button>
-        <button className="button primary" disabled={!connector} onClick={()=>{setConnectOpen(false);if(connector) connect.mutate({connector});}}>Continue with wallet</button>
+        {walletOptions.map(connector=><button key={connector.uid} className="button primary" onClick={()=>{setConnectOpen(false);connect.mutate({connector});}}>
+          {walletOptions.length===1?'Continue with wallet':`Connect ${connector.name}`}
+        </button>)}
       </div>
-      {!connector&&<p>No injected wallet was detected.</p>}
+      {walletOptions.length===0&&<p>No injected wallet was detected.</p>}
     </Dialog>}
     {!betaMode&&confirm&&<Dialog title="Transaction preview" kind="transaction-dialog" onClose={()=>setConfirm(null)}>
       <div className="transaction-summary">{assetLogo(confirm==='fund'&&native)}<p>{preview}</p></div>
