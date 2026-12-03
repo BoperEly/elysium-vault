@@ -12,6 +12,8 @@ import { Dialog, Empty, Skeleton, Value } from './Ui';
 import { ProtocolIcon, TokenIcon } from './AssetIcons';
 import { VaultProducts } from './VaultProducts';
 import { pageTitle, Workspace } from './Workspace';
+import { isAppPath, navigate, normalizeRoute, readRoute, routePath } from './routing';
+import { formatTitle, homeDescription, publicPages, website } from './siteMetadata';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
 const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
@@ -25,25 +27,10 @@ const testnetMode=import.meta.env.VITE_PUBLIC_BETA !== '1' && mode==='testnet';
 const betaMode=mode==='beta';
 const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
-const repo='https://github.com/BoperEly/elysium-vault';
+const repo='https://github.com/erolend/erolend';
 const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)',
   'function cap(address) view returns (uint256)','function guardian() view returns (address)','function paused() view returns (bool)']);
 const brand = 'Erolend';
-const pageDescriptions: Record<string,string> = {
-  earn:'Explore planned Erolend vault strategies and verified lending market observations on Elysium.',
-  borrow:'Compare read-only borrowing markets, collateral requirements, and historical rates on Elysium.',
-  portfolio:'View supported Elysium wallet balances and positions in verified Kinlend markets.',
-  markets:'Explore observed liquidity, rates, and risk screening across Elysium markets.',
-  history:'View the availability of Erolend vault activity on Elysium.',
-  docs:'Read Erolend documentation on product availability, market data, and risks.',
-};
-const getRoute = () => {
-  const route=window.location.hash.slice(1)||'landing';
-  if (route==='overview') return betaMode?'earn':'analytics';
-  if (route==='vaults') return 'portfolio';
-  if (route==='activity') return 'history';
-  return route;
-};
 const short = (value: string) => value.slice(0, 6) + '…' + value.slice(-4);
 const errorText = (error: unknown) => error && typeof error === 'object' && 'shortMessage' in error
   ? String(error.shortMessage) : error instanceof Error ? error.message : 'Operation failed.';
@@ -55,7 +42,7 @@ export function Metric({ label, value, hint }: { label: string; value: string; h
 }
 
 export function App() {
-  const [route, setRoute] = useState(getRoute);
+  const [route, setRoute] = useState(() => readRoute(betaMode));
   const docsRoute=route==='docs'||route.startsWith('docs/');
   const [menu, setMenu] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -81,26 +68,49 @@ export function App() {
   const wallet = useWalletClient({ chainId, query:{enabled:!betaMode} });
 
   useEffect(() => {
+    let previousRoute = normalizeRoute(betaMode);
     const listener = () => {
-      setRoute(getRoute());
+      const nextRoute = normalizeRoute(betaMode);
+      if (previousRoute === nextRoute) return;
+      previousRoute = nextRoute;
+      setRoute(nextRoute);
       setMenu(false);
       setConnectOpen(false);
       setConfirm(null);
       window.scrollTo(0, 0);
     };
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      const href = link?.getAttribute('href');
+      if (!link || !href?.startsWith('/') || href.startsWith('//') || link.target || link.hasAttribute('download')) return;
+      const url = new URL(href, location.origin);
+      if (url.hash || !isAppPath(url.pathname, betaMode)) return;
+      event.preventDefault();
+      navigate(href);
+    };
+    window.addEventListener('popstate', listener);
     window.addEventListener('hashchange', listener);
-    return () => window.removeEventListener('hashchange', listener);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('popstate', listener);
+      window.removeEventListener('hashchange', listener);
+      document.removeEventListener('click', onClick);
+    };
   }, []);
 
   useEffect(() => {
-    const page = docsRoute ? 'docs' : route;
-    document.title = page === 'landing' ? brand : `${pageTitle(page)} | ${brand}`;
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (description && pageDescriptions[page]) {
-      const original = description.content;
-      description.content = pageDescriptions[page];
-      return () => { description.content = original; };
-    }
+    const path = routePath(route);
+    const article = __EROLEND_DOC_PAGES__[path];
+    const [label, description] = publicPages[path] ?? article ?? (docsRoute ? ['Article unavailable', publicPages['/docs'][1]] : [pageTitle(route), homeDescription]);
+    document.title = formatTitle(label);
+    const url = website + (route === 'unavailable' ? location.pathname : path);
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', url);
+    for (const [selector, value] of [
+      ['meta[name="description"]', description], ['meta[property="og:url"]', url],
+      ['meta[property="og:title"], meta[name="twitter:title"]', document.title],
+      ['meta[property="og:description"], meta[name="twitter:description"]', path === '/' ? 'The open capital layer for Elysium.' : description],
+    ]) document.querySelectorAll(selector).forEach(meta => meta.setAttribute('content', value));
   }, [docsRoute, route]);
 
   const deployment = useQuery({
@@ -428,7 +438,7 @@ export function App() {
     body=<div className="public-overview"><VaultProducts/><section className="overview-note">
       <h2>How a personal vault works</h2><p>Each asset has its own vault. The owner controls withdrawals and can revoke delegated execution.</p>
       <p>Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.</p>
-      <a className="text-button" href="#docs/personal-vaults">Docs</a>
+      <a className="text-button" href="/docs/personal-vaults">Docs</a>
     </section></div>;
   } else if (route==='portfolio' && betaMode) {
     body=<Suspense fallback={<Skeleton label="Loading portfolio…"/>}>
@@ -438,7 +448,7 @@ export function App() {
   } else if (betaMode && publicVaults[route]) {
     const message=publicVaults[route];
     body=<div className="availability"><Empty title={message.title}>
-      <p>{message.description}</p><a className="text-button" href="#explore">Explore vaults</a>
+      <p>{message.description}</p><a className="text-button" href="/explore">Explore vaults</a>
     </Empty></div>;
   } else if (route==='analytics') {
     body=<>{notice&&<div className="notice">{notice}</div>}<div className="overview-head"><h2>Vault balances</h2>{assetPicker()}</div>
@@ -450,7 +460,7 @@ export function App() {
         <Metric label="Idle balance" value={showAmount(vault.data.idle)}/>
         <Metric label="Strategy allocation" value={showAmount(vault.data.position[0]?vault.data.position[1]:undefined)}/>
         <Metric label="Unrealized PnL" value={showAmount(vault.data.position[0]?vault.data.position[2]:undefined)}/>
-      </div>:<Empty title="No vault balance available"><a className="text-button" href="#vaults">View personal vaults</a></Empty>}
+      </div>:<Empty title="No vault balance available"><a className="text-button" href="/portfolio">View personal vaults</a></Empty>}
       {route==='analytics'&&<>{chart}<section className="section-block chart">
         <h2>Realized strategy performance</h2><p>Realized proceeds minus cost and assessed fees in the latest 2,000 blocks.</p>
         {performance.isError?<Empty title="Strategy history unavailable" error><button className="text-button" onClick={()=>void performance.refetch()}>Retry</button></Empty>:
@@ -462,20 +472,20 @@ export function App() {
       </section></>}
     </>;
   } else if (route==='explore' || route==='portfolio') {
-    body=<>{route==='explore'&&<VaultProducts/>}<section className="section-block"><div className="overview-head">{assetPicker()}<a className="button secondary" href="#create">Create vault</a></div>
+    body=<>{route==='explore'&&<VaultProducts/>}<section className="section-block"><div className="overview-head">{assetPicker()}<a className="button secondary" href="/create">Create vault</a></div>
       {notice&&<p className="notice">{notice}</p>}
       <div className="vault-row">{assetLogo()}<div><strong>{asset.symbol} personal vault</strong>
         <p className={vault.data?'mono':undefined}>{vault.data?.address ?? 'No verified vault address found for the selected asset.'}</p></div>
-        {vault.data&&<a className="button secondary" href="#fund">Deposit or withdraw</a>}</div>
-      <div className="action-strip"><a className="text-button" href="#history">Transaction history</a><a className="text-button" href="#emergency">Emergency withdrawal</a></div>
-      {vault.data&&<a className="text-button" href="#analytics">View vault balances and analytics</a>}
+        {vault.data&&<a className="button secondary" href="/fund">Deposit or withdraw</a>}</div>
+      <div className="action-strip"><a className="text-button" href="/activity">Transaction history</a><a className="text-button" href="/emergency">Emergency withdrawal</a></div>
+      {vault.data&&<a className="text-button" href="/analytics">View vault balances and analytics</a>}
     </section>{route==='portfolio'&&localMode&&<Suspense fallback={<Skeleton label="Loading direct market positions…"/>}>
       <FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
     </Suspense>}</>;
   } else if (route==='create') {
     body=<section className="form-panel"><p>Choose an asset. The connected wallet will be the immutable owner.</p>
       {notice&&<p className="notice">{notice}</p>}{assetPicker()}
-      {vault.data?<a className="button secondary" href="#fund">Manage existing vault</a>:
+      {vault.data?<a className="button secondary" href="/fund">Manage existing vault</a>:
         <button className="button primary" disabled={!ready||pending||vault.isFetching} onClick={()=>setConfirm('create')}>Review vault creation</button>}
     </section>;
   } else if (route==='fund') {
@@ -491,7 +501,7 @@ export function App() {
         <p className="form-balance">Available to withdraw {showAmount(vault.data?.available)}</p>
         {testnetMode&&registryPause.data===true&&<p role="status">Deposits are paused. The owner can still withdraw idle test assets.</p>}
         <button className="button primary" disabled={!ready||!vault.data||pending||(action==='deposit'&&depositBlocked)}>Review transaction</button>
-      </form><a className="text-button" href="#history">Transaction history</a>
+      </form><a className="text-button" href="/activity">Transaction history</a>
     </section>;
   } else if (route==='borrow') {
     body=testnetMode?<Empty title="Borrow market research is available on Mainnet"/>:
@@ -503,12 +513,12 @@ export function App() {
   } else if (route==='strategies') {
     body=<div className="public-overview"><section className="overview-note"><h2>Vault strategy eligibility</h2>
       <p>Mainnet allocation is closed. A strategy needs qualified independent pricing, measurable withdrawal liquidity, and deployment-specific security review.</p>
-      <a className="text-button" href="#security">Read the risk disclosures</a></section>
+      <a className="text-button" href="/security">Read the risk disclosures</a></section>
       <section className="strategy-candidate"><div className="section-heading"><div><h2>USDC lending</h2>
         <p>Research for the planned USDC Vault.</p></div><span className="planned-status">Under review</span></div>
         <div className="asset-inline"><ProtocolIcon venue="Kinlend" chainId={mainnet.chainId}/><strong>Kinlend</strong></div>
         <p>Kinlend is an external lending venue. Any future allocation would depend on qualifying the specific market and its owner withdrawal path. External liquidity and indicative APR belong to that market.</p>
-        <a className="text-button" href="#markets">View market-level eligibility</a>
+        <a className="text-button" href="/markets">View market-level eligibility</a>
       </section></div>;
   } else if (route==='history') {
     body=<>{assetPicker()}{activity}</>;
@@ -517,8 +527,8 @@ export function App() {
       <h2>Custody</h2><p>The vault owner is the only party authorized to withdraw. The guardian can pause deposits and new allocations. The factory has no custody of vault balances.</p>
       <h2>Strategy review</h2><p>The current application has not received an independent security audit. Allocation stays disabled until pricing, withdrawal liquidity, and adapter security are independently reviewed.</p>
       <p>Token-level controls, external protocol failures, and illiquidity may still affect withdrawals.</p>
-      <div className="action-strip"><a className="text-button" href="#strategies">Review strategy eligibility</a>
-        {!betaMode&&<a className="text-button" href="#emergency">Emergency withdrawal</a>}</div>
+      <div className="action-strip"><a className="text-button" href="/strategies">Review strategy eligibility</a>
+        {!betaMode&&<a className="text-button" href="/emergency">Emergency withdrawal</a>}</div>
     </section>;
   } else if (docsRoute) {
     body=<Suspense fallback={<Skeleton label="Loading Docs…"/>}><ProductDocs slug={route==='docs'?'introduction':route.slice(5)}/></Suspense>;
@@ -526,7 +536,7 @@ export function App() {
     body=<section className="form-panel">
       <p>Idle funds can be withdrawn while deposits are paused. Closing an active position depends on protocol liquidity.</p>{assetPicker()}
       <p className="form-balance">Available idle {showAmount(vault.data?.available)}</p>
-      <a className="button secondary" href="#fund" onClick={()=>setAction('withdraw')}>Withdraw available assets</a>
+      <a className="button secondary" href="/fund" onClick={()=>setAction('withdraw')}>Withdraw available assets</a>
       {vault.data?.activeAdapter && vault.data.activeAdapter!==zeroAddress&&<>
         <label className="field">Minimum strategy proceeds ({asset.symbol})<input inputMode="decimal" value={emergencyMinimum} onChange={event=>setEmergencyMinimum(event.target.value)}/></label>
         <p>An emergency exit can realize a loss. A minimum of zero accepts any proceeds. A successful local exit revokes the executor and approved adapter.</p>
@@ -547,7 +557,7 @@ export function App() {
       </section>}
     </section>;
   } else {
-    body=<Empty title="This route is unavailable"><a className="text-button" href="#earn">Go to Earn</a></Empty>;
+    body=<Empty title="This route is unavailable"><a className="text-button" href="/earn">Go to Earn</a></Empty>;
   }
 
   const preview = confirm==='create' ? 'Create a '+asset.symbol+' vault owned by '+address :

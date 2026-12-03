@@ -10,7 +10,7 @@ const publicApi = 'https://elysium-vault-api.boperely-elysium.workers.dev';
 test('workspace navigation and live market controls work with keyboard and pointer', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
   await page.setViewportSize({width:1440,height:1000});
-  await page.goto(preview+'/#portfolio');
+  await page.goto(preview+'/portfolio');
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await expect(page.locator('aside')).toHaveCount(0);
   await page.keyboard.press('Control+k');
@@ -73,7 +73,7 @@ test('workspace navigation and live market controls work with keyboard and point
 test('vault product pages are separate from all live market pairs', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
   for (const route of ['landing','explore']) {
-    await page.goto(preview+'/#'+route);
+    await page.goto(preview+'/'+route);
     const planned=page.getByRole('region',{name:'Planned Mainnet vaults'});
     await expect(planned.getByRole('heading',{name:'USDC Vault'})).toBeVisible();
     await expect(planned.getByRole('heading',{name:'HYPE Vault'})).toBeVisible();
@@ -81,7 +81,7 @@ test('vault product pages are separate from all live market pairs', async ({page
     await expect(planned.locator('img.asset-icon')).toHaveCount(2);
     await expect(page.locator('.market-table')).toHaveCount(0);
   }
-  await page.goto(preview+'/#landing');
+  await page.goto(preview+'/');
   const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
   await page.getByRole('link',{name:'Launch app',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Earn',level:1})).toBeVisible();
@@ -156,7 +156,7 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await expect(rightNav.nth(0)).toHaveAccessibleName('Erolend on X');
   await expect(rightNav.nth(1)).toHaveAccessibleName('Erolend on GitHub');
   await expect(rightNav.nth(2)).toHaveText('Launch app');
-  for (const [index,url] of ['https://x.com/erolend','https://github.com/BoperEly/elysium-vault'].entries()) {
+  for (const [index,url] of ['https://x.com/erolend','https://github.com/erolend/erolend'].entries()) {
     await expect(rightNav.nth(index)).toHaveAttribute('href',url);
     await expect(rightNav.nth(index)).toHaveAttribute('target','_blank');
     await expect(rightNav.nth(index)).toHaveAttribute('rel','noopener noreferrer');
@@ -165,28 +165,28 @@ test('compiled public build stays read-only and recovers from discovery failure'
   expect(await page.locator('.landing-header').evaluate(header=>header.scrollWidth)).toBe(320);
   await expect(page.locator('.hero').getByRole('link',{name:'Docs'})).toBeVisible();
   await page.getByRole('link',{name:'Launch app'}).click();
-  await expect(page).toHaveURL(/#earn$/);
+  await expect(page).toHaveURL(/\/earn$/);
   await expect(page).toHaveTitle('Earn | Erolend');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',/verified lending market observations/);
   await page.getByRole('button',{name:'Toggle navigation'}).click();
   await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Docs'}).click();
   await expect(page).toHaveTitle('Docs | Erolend');
-  await page.goto(build+'/#docs/official-links-and-support');
+  await page.goto(build+'/docs/official-links-and-support');
   await expect(page.getByRole('link',{name:'erolend.xyz'})).toHaveAttribute('href','https://erolend.xyz');
   await expect(page.getByRole('link',{name:'@erolend'})).toHaveAttribute('href','https://x.com/erolend');
-  await page.goto(build+'/?mode=local#create');
+  await page.goto(build+'/create?mode=local');
   await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
   await expect(page.getByText('Public Beta',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Connect wallet'})).toHaveCount(1);
   await expect(page.getByRole('button',{name:'Review vault creation'})).toHaveCount(0);
   for (const route of ['fund','emergency','settings']) {
-    await page.goto(build+'/?mode=local#'+route);
+    await page.goto(build+'/'+route+'?mode=local');
     await expect(page.getByRole('button',{name:/review transaction|review strategy exit|revoke executor/i})).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   expect((await request.get(build+'/local.json')).headers()['content-type']).not.toContain('application/json');
   fail=true;
-  await page.goto(build+'/#markets');
+  await page.goto(build+'/markets');
   await expect(page.getByText('Live discovery is unavailable.')).toBeVisible();
   fail=false;
   await page.getByRole('button',{name:'Retry discovery'}).click();
@@ -199,6 +199,32 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await expect(page.getByRole('dialog',{name:'Connect wallet'})).toContainText('Connect to view your balances and positions on Elysium Mainnet.');
   expect(browserErrors).toEqual([]);
   expect(sent).toEqual([]);
+});
+
+test('public routes survive reloads, browser history, and legacy link migration', async ({page}) => {
+  test.skip(!build, 'Start the compiled public build');
+  await page.goto(build + '/?source=shared#history');
+  await expect(page).toHaveURL(/\/activity\?source=shared$/);
+  await expect(page.getByRole('heading',{name:'Activity',exact:true})).toBeVisible();
+  const navigation = page.getByRole('navigation',{name:'Primary'});
+  for (const [label,path] of [['Earn','earn'],['Borrow','borrow'],['Portfolio','portfolio'],['Markets','markets'],['Activity','activity'],['Docs','docs']]) {
+    await navigation.getByRole('link',{name:label,exact:true}).click();
+    await expect(page).toHaveURL(build + '/' + path);
+    await page.reload();
+    await expect(page.getByRole('heading',{level:1,name:label==='Docs'?'Introduction':label,exact:true})).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href','https://erolend.xyz/' + path);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(build + '/activity');
+  await page.goForward();
+  await expect(page).toHaveURL(build + '/docs');
+  await page.goto(build + '/?source=shared#docs/collateral-and-liquidation');
+  await expect(page).toHaveURL(build + '/docs/collateral-and-liquidation?source=shared');
+  await expect(page).toHaveTitle('Collateral and Liquidation | Erolend');
+  await page.locator('.brand').click();
+  await expect(page).toHaveURL(build + '/');
+  await page.goto(build + '/does-not-exist');
+  await expect(page.getByText('This route is unavailable',{exact:true})).toBeVisible();
 });
 
 test('Mainnet wallet reads real balances and follows account and network changes', async ({page}) => {
@@ -247,7 +273,7 @@ test('Mainnet wallet reads real balances and follows account and network changes
       },
     }});
   },{first});
-  await page.goto(build+'/#portfolio');
+  await page.goto(build+'/portfolio');
   await page.getByRole('button',{name:'Connect wallet',exact:true}).first().click();
   await page.getByRole('button',{name:'Continue with wallet'}).click();
   await expect(page.getByRole('alert')).toHaveText('Wallet connection was declined.');
@@ -272,6 +298,9 @@ test('Mainnet wallet reads real balances and follows account and network changes
   await page.evaluate(address=>window.dispatchEvent(new CustomEvent('browser-test-account',{detail:address})),second);
   await expect(page.getByText(second,{exact:true})).toBeVisible();
   await expect(page.getByText(first,{exact:true})).toHaveCount(0);
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Earn',exact:true}).click();
+  await page.goBack();
+  await expect(page.getByText(second,{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Disconnect',exact:true}).click();
   await expect(page.getByText('Connect a wallet to view your portfolio',{exact:true})).toBeVisible();
   expect(methods).toContain('eth_requestAccounts');
@@ -282,7 +311,7 @@ test('Mainnet wallet reads real balances and follows account and network changes
 test('reduced motion keeps controls and evidence visible without entrance animations',async ({page})=>{
   test.skip(!preview,'Start the redesign dev preview');
   await page.emulateMedia({reducedMotion:'reduce',colorScheme:'dark'});
-  await page.goto(preview+'/#landing');
+  await page.goto(preview+'/');
   await expect(page.getByRole('heading',{level:1})).toBeVisible();
   expect(await page.getByRole('heading',{level:1}).evaluate(node=>getComputedStyle(node).animationName)).toBe('none');
   expect(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme)).toBe('light');
@@ -294,7 +323,7 @@ test('reduced motion keeps controls and evidence visible without entrance animat
 test('Erolend Borrow and Docs use verified read-only content', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
   const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
-  await page.goto(preview+'/#borrow');
+  await page.goto(preview+'/borrow');
   const data=await (await live).json();
   expect(data.productionEnabled).toBe(false);
   const table=page.getByRole('table',{name:'Verified borrow markets'});
@@ -313,7 +342,8 @@ test('Erolend Borrow and Docs use verified read-only content', async ({page}) =>
   const anchors=await nav.getByRole('link').evaluateAll(links=>links.map(link=>({url:link.getAttribute('href'),title:link.textContent?.trim()})));
   expect(new Set(anchors.map(link=>link.url)).size).toBe(26);
   for (const {url,title} of anchors) {
-    await page.goto(preview+'/'+url);
+    expect(url).toMatch(/^\/docs\//);
+    await page.goto(new URL(url!, preview!).href);
     await expect(page.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
   }
   await page.setViewportSize({width:390,height:844});
@@ -336,7 +366,7 @@ test('every redesign route fits desktop, tablet and mobile widths', async ({page
     if (folder) await mkdir(folder,{recursive:true});
     await page.setViewportSize({width,height});
     for (const [route,title] of Object.entries(routes)) {
-      await page.goto(preview+'/#'+route,{waitUntil:'domcontentloaded'});
+      await page.goto(preview+'/'+route,{waitUntil:'domcontentloaded'});
       await expect(page.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
       if (route==='markets') {
         await expect(page.locator('.market-table tbody tr').first()).toBeVisible();
@@ -354,7 +384,7 @@ test('every redesign route fits desktop, tablet and mobile widths', async ({page
       }
     }
     if (folder) {
-      await page.goto(preview+'/#markets');
+      await page.goto(preview+'/markets');
       await page.getByRole('button',{name:'Search workspace'}).click();
       await expect(page.getByRole('dialog',{name:'Search workspace'})).toBeVisible();
       await page.screenshot({path:join(folder,'search-dialog.png'),animations:'disabled'});

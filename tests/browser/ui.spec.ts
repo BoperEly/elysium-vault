@@ -76,7 +76,7 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
     Object.assign(window, { ethereum: provider });
   }, { address: account, url: rpcUrl });
 
-  await page.goto('/#create');
+  await page.goto('/create');
   await page.getByRole('button', { name: 'Connect wallet' }).click();
   await captureDialog(page,'wallet-dialog');
   await page.getByRole('button', { name: 'Continue with wallet' }).click();
@@ -111,7 +111,7 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
   const wrapped = mainnet.assets.find(asset => asset.symbol === 'WHYPE')!.address;
   const wrapHash = await rpc('eth_sendTransaction', [{ from: account, to: wrapped, data: '0xd0e30db0', value: '0x6f05b59d3b20000', gas: '0x30d40' }]);
   await expect.poll(async () => (await rpc('eth_getTransactionReceipt', [wrapHash]))?.status).toBe('0x1');
-  await page.goto('/#vaults');
+  await page.goto('/portfolio');
   await page.getByRole('combobox', { name: 'Vault asset' }).selectOption('1');
   await page.getByRole('link', { name: 'Deposit or withdraw' }).click();
   await page.getByRole('combobox', { name: 'Operation' }).selectOption('deposit');

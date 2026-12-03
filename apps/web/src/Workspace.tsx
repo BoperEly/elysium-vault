@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, Vault, X,
   Landmark, Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
+import { navigate, routePath } from './routing';
 import { Brand, Dialog, Empty, IconButton } from './Ui';
 
 type Page = {id:string; label:string; icon:LucideIcon};
@@ -27,7 +28,7 @@ function Palette({ onClose,readOnly }: {onClose:()=>void;readOnly:boolean}) {
       setSelection((selection+matches.length+(event.key==='ArrowDown'?1:-1))%matches.length);
     }
     if (event.key==='Enter') {
-      window.location.hash = matches[selection].id;
+      navigate(routePath(matches[selection].id));
       onClose();
     }
   }
@@ -35,7 +36,7 @@ function Palette({ onClose,readOnly }: {onClose:()=>void;readOnly:boolean}) {
     <label className="command-search"><Search aria-hidden="true" /><input aria-label="Find a page" placeholder="Find a page…" data-initial-focus
       value={query} onChange={event=>{setQuery(event.target.value);setSelection(0);}} onKeyDown={keydown} /></label>
     {matches.length ? <ul className="command-list" aria-label="Matching pages">{matches.map(({id,label,icon:Icon},i)=><li key={id}>
-      <a href={'#'+id} className={i===selection?'selected':''} onMouseEnter={()=>setSelection(i)} onClick={onClose}>
+      <a href={routePath(id)} className={i===selection?'selected':''} onMouseEnter={()=>setSelection(i)} onClick={onClose}>
         <Icon aria-hidden="true" />{label}
       </a></li>)}</ul> : <Empty title="No pages match" />}
     <div className="command-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>↵</kbd> Open <kbd>Esc</kbd> Close</div>
@@ -74,7 +75,7 @@ export function Workspace({ brand, route, menu, setMenu, wallet, readOnly, child
     <a href="#workspace-content" className="skip-link" onClick={event=>{event.preventDefault();document.getElementById('workspace-content')?.focus();}}>Skip to content</a>
     <header className="topbar"><div className="topbar-inner"><Brand name={brand}/>
       <nav aria-label="Primary" id="workspace-navigation" className={'horizon-nav'+(menu?' open':'')} ref={navRef}>
-        {pages.map(({id,label})=><a key={id} href={'#'+id} className={route===id||parent===id?'active':''}
+        {pages.map(({id,label})=><a key={id} href={routePath(id)} className={route===id||parent===id?'active':''}
           aria-current={route===id||parent===id?'page':undefined} onClick={()=>setMenu(false)}>{label}</a>)}
       </nav>
       <div className="top-actions"><IconButton label="Search workspace" onClick={()=>setSearch(true)}><Search aria-hidden="true"/></IconButton>{wallet}

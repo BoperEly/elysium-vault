@@ -16,7 +16,7 @@ Targeted checks passed for the approved layout and market controls across deskto
 
 ## Historical Phase 6 security and yield preparation
 
-December 2, 2026. Baseline `1980ac29e1c5ed83440ec13f186dd55c38f65613`. Implementation commit `b65942c399e42e83c0afbd04899c4c4ee51ea08c`. [GitHub repository](https://github.com/BoperEly/elysium-vault)
+December 2, 2026. Baseline `1980ac29e1c5ed83440ec13f186dd55c38f65613`. Implementation commit `b65942c399e42e83c0afbd04899c4c4ee51ea08c`. [GitHub repository](https://github.com/erolend/erolend)
 
 | Deliverable | Result |
 |---|---|
@@ -63,7 +63,7 @@ Published December 2, 2026. The beta uses Cloudflare Free and serves read-only d
 |---|---|
 | Website | [https://elysium-vault-5r9.pages.dev](https://elysium-vault-5r9.pages.dev). Cloudflare Pages production deployment `3e34ff77-776d-4c23-b800-2c592fe065be` used source `43362a83f77542ce37ba73425ed6c5479ba6f8b7`. |
 | Worker API | [https://elysium-vault-api.boperely-elysium.workers.dev](https://elysium-vault-api.boperely-elysium.workers.dev). Worker version `ae323d87-708e-4c18-9455-feb6e245a7d7`. `/health` returned HTTP 200 and `read-only`. `/network` returned HTTP 200 at block **15,007,232**. |
-| GitHub | [BoperEly/elysium-vault](https://github.com/BoperEly/elysium-vault). Original software is MIT-licensed. The existing third-party notices are preserved and the site serves the bundled dependency licenses. The deployment source SHA is listed above. The [public main ref](https://api.github.com/repos/BoperEly/elysium-vault/git/ref/heads/main) identifies the current remote tip, which can advance when reports change. |
+| GitHub | [erolend/erolend](https://github.com/erolend/erolend). Original software is MIT-licensed. The existing third-party notices are preserved and the site serves the bundled dependency licenses. The deployment source SHA is listed above. The [public main ref](https://api.github.com/repos/erolend/erolend/git/ref/heads/main) identifies the current remote tip, which can advance when reports change. |
 | D1 and Cron | All three migrations applied to remote D1. A direct remote query returned **6 history rows across 4 venues**, up to block **15,007,498**. The minutely Worker heartbeat recorded a successful Uniswap V4 observation at block **15,006,314**. The history API returned two stored Uniswap V3 samples. |
 | Cost | **$0 for this deployment.** Cloudflare reported zero active account subscriptions before and after deployment. The release uses Pages, one Worker, one free subdomain and one D1 database. |
 | Verification | Two Playwright tests passed against the deployed site in Edge, including desktop and mobile layout, release guards, live network data, disclosures, source link and loading, failure and retry states. The existing local navigation test also passed. TypeScript, targeted ESLint and 10 targeted Vitest tests passed. |

@@ -2,6 +2,10 @@
   "name": "elysium-vault",
   "version": "0.1.0",
   "private": true,
+  "description": "Erolend is the open capital layer for Elysium.",
+  "homepage": "https://erolend.xyz",
+  "repository": { "type": "git", "url": "git+https://github.com/erolend/erolend.git" },
+  "bugs": { "url": "https://github.com/erolend/erolend/issues" },
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {

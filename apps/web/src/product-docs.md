@@ -84,7 +84,7 @@ Exploring Erolend does not require a deposit or a financial commitment.
 To begin:
 
 1. Visit the Erolend website.
-2. Select Open app.
+2. Select Launch app.
 3. Explore Earn, Borrow, and Markets.
 4. Review the available asset information and market details.
 5. Read the relevant risks before considering any future transaction.
@@ -707,7 +707,7 @@ A discovered market may fail liquidity, pricing, security, or economic viability
 
 **Where can I find official updates?**
 
-See [Official links and support](#docs/official-links-and-support) for the designated domain, account and source repository.
+See [Official links and support](/docs/official-links-and-support) for the designated domain, account and source repository.
 
 ## Glossary
 
@@ -821,11 +821,11 @@ USDC is a mark of Circle Internet Group, Inc. and its affiliates. HYPE and the H
 
 **Source repository**
 
-[GitHub repository](https://github.com/BoperEly/elysium-vault). The repository retains its original development name. See the [artwork credits](https://github.com/BoperEly/elysium-vault/blob/main/THIRD_PARTY_NOTICES.md) and [Elysium network docs](https://elysium.kinetiq.xyz/docs/connecting-to-elysium).
+[GitHub repository](https://github.com/erolend/erolend). See the [artwork credits](https://github.com/erolend/erolend/blob/main/THIRD_PARTY_NOTICES.md) and [Elysium network docs](https://elysium.kinetiq.xyz/docs/connecting-to-elysium).
 
 Use verified official channels for updates. Ignore unsolicited direct messages requesting deposits, signatures or wallet secrets.
 
-If private reporting is available, submit security-sensitive issues privately through the [repository security page](https://github.com/BoperEly/elysium-vault/security). Keep sensitive details private during coordinated review.
+If private reporting is available, submit security-sensitive issues privately through the [repository security page](https://github.com/erolend/erolend/security). Keep sensitive details private during coordinated review.
 
 # Legal
 

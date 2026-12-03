@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Search } from 'lucide-react';
 import content from './product-docs.md?raw';
+import { slugFor } from './siteMetadata';
 
-const docsHref=(slug='introduction')=>`#docs/${slug}`;
-const slugFor=(value:string)=>value.toLowerCase().replace(/\s+—\s+draft$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const docsHref=(slug='introduction')=>`/docs/${slug}`;
 const sections=[...content.matchAll(/^# (.+)\n([\s\S]*?)(?=^# |$(?![\s\S]))/gm)].map(([,category,source])=>({
   category, articles:[...source.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)].map(([,title,text])=>({
     title,slug:slugFor(title),text:text.trim(),category,
@@ -27,7 +27,7 @@ const related:Record<string,string[]>={
 };
 
 function Inline({text}:{text:string}) {
-  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\((?:#docs\/[\w-]+|https:\/\/[^\s)]+)\))/g).map((part,index)=>{
+  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\((?:\/docs\/[\w-]+|https:\/\/[^\s)]+)\))/g).map((part,index)=>{
     if (part.startsWith('**')) return <strong key={index}>{part.slice(2,-2)}</strong>;
     const link=part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) return <a key={index} href={link[2]} rel={link[2].startsWith('https:')?'noreferrer':undefined}>{link[1]}</a>;

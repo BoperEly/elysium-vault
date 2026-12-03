@@ -42,5 +42,5 @@ export function Dialog({ title, onClose, children, kind = '' }: {title:string;on
 }
 
 export function Brand({ name }: {name:string}) {
-  return <a href="#landing" className="brand"><img className="brandmark" src="/assets/brand/erolend.webp" width="33" height="17" alt=""/>{name}</a>;
+  return <a href="/" className="brand"><img className="brandmark" src="/assets/brand/erolend.webp" width="33" height="17" alt=""/>{name}</a>;
 }

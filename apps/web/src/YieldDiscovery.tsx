@@ -136,7 +136,7 @@ export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
 
   return <section className="discovery" aria-labelledby={id}>
     <div className="section-heading market-intro"><div><h2 id={id} className={embedded?undefined:'sr-only'}>Markets</h2>
-      <p>Observed liquidity and indicative rates from external protocols.</p></div><a className="text-button" href="#strategies">Strategy &amp; risk</a></div>
+      <p>Observed liquidity and indicative rates from external protocols.</p></div><a className="text-button" href="/strategies">Strategy &amp; risk</a></div>
     {!api?<Empty title="Discovery endpoint unavailable"/>:feed.isPending?<Skeleton label="Loading market evidence…"/>:
       feed.isError?<Empty title="Live discovery is unavailable." error><button className="button secondary" onClick={()=>void feed.refetch()}>Retry discovery</button></Empty>:
       !observations.length?<Empty title="No verified market observations"/>:<>

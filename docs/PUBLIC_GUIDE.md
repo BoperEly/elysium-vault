@@ -1,6 +1,6 @@
-# Elysium Vault user guide
+# Erolend user guide
 
-The public application is a read-only view of Elysium markets. Earn describes planned vault products, Markets shows external liquidity and indicative rates, and Strategy & risk explains eligibility. A market rate may change before any transaction. A missing quote appears as unavailable. Observed external liquidity is separate from user deposits, balances or realized earnings. Elysium Vault has no deployed mainnet vaults in this release and does not accept deposits or generate yield.
+The public application is a read-only view of Elysium markets. Earn describes planned vault products, Markets shows external liquidity and indicative rates, and Strategy & risk explains eligibility. A market rate may change before any transaction. A missing quote appears as unavailable. Observed external liquidity is separate from user deposits, balances or realized earnings. Erolend has no deployed mainnet vaults in this release and does not accept deposits or generate yield.
 
 ## Personal vaults
 
@@ -16,7 +16,7 @@ The local design supports a revocable, single-use allocation authorization with 
 
 ## Security and reporting
 
-Internal analysis and fork testing have been performed. An independent audit remains outstanding. Do not provide seed phrases, wallet private keys, RPC credentials or unredacted private user records. For a suspected vulnerability, use GitHub’s private vulnerability reporting if the repository exposes it. The owner should verify that channel or publish an alternative private contact before release. Avoid putting live exploit details or private data in a public issue. [Repository security page](https://github.com/BoperEly/elysium-vault/security)
+Internal analysis and fork testing have been performed. An independent audit remains outstanding. Do not provide seed phrases, wallet private keys, RPC credentials or unredacted private user records. For a suspected vulnerability, use GitHub’s private vulnerability reporting if the repository exposes it. The owner should verify that channel or publish an alternative private contact before release. Avoid putting live exploit details or private data in a public issue. [Repository security page](https://github.com/erolend/erolend/security)
 
 ## Frequently asked questions
 
