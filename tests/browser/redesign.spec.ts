@@ -103,9 +103,11 @@ test('vault product pages are separate from all live market pairs', async ({page
   }
   await expect(table.getByRole('button',{name:'kHYPE/WHYPE · Aero'}).locator('.pair-token img')).toHaveCount(2);
   await expect(table.getByRole('button',{name:'MONTRA/WHYPE · RamsesX'}).locator('.pair-token img')).toHaveCount(2);
-  const stock=table.getByRole('button',{name:'EQNVDA/USDC · Kinlend'});
-  await expect(stock.locator('.pair-token').first().locator('span[title]')).toHaveText('EQNVDA');
-  await expect(stock.locator('.pair-token').first().locator('img,svg')).toHaveCount(0);
+  for (const ticker of ['EQNVDA','EQTSLA','BLOB','ICE']) {
+    const asset=table.getByRole('button',{name:`${ticker}/USDC · Kinlend`}).locator('.pair-token').first();
+    await expect(asset.locator('span[title]')).toHaveText(ticker);
+    await expect(asset.getByRole('img',{name:`Custom Elysium Vault identification icon for ${ticker}`})).toBeVisible();
+  }
   await expect(table.getByRole('button',{name:'WHYPE/USDC · Kinlend'}).locator('.pair-token img')).toHaveCount(2);
   await expect(table.locator('.venue-icon')).toHaveCount(0);
   await page.getByText('Monitored protocols',{exact:false}).click();
