@@ -31,6 +31,11 @@ export function tokenMetadata(chainId:number,address:string|null) {
   return token?{...token,logo:icons.get(key)??null}:undefined;
 }
 
+export function hasTokenArtwork(chainId:number,address:string|null) {
+  const key=tokenKey(chainId,address);
+  return Boolean(icons.get(key)?.path || previewArtwork[key]);
+}
+
 export function marketAssetsFor(row:Pick<Opportunity,'id'|'chainId'|'contract'|'venue'|'tokenBalances'>) {
   if (row.chainId!==chain) return [];
   const contract=row.contract.toLowerCase();

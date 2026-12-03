@@ -13,6 +13,8 @@ import { ProtocolIcon, TokenIcon } from './AssetIcons';
 import { VaultProducts } from './VaultProducts';
 import { pageTitle, Workspace } from './Workspace';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
+const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
+const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
 
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
@@ -26,8 +28,14 @@ const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
 const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)',
   'function cap(address) view returns (uint256)','function guardian() view returns (address)','function paused() view returns (bool)']);
-const brand = import.meta.env.VITE_BRAND_NAME || 'Elysium Vault';
-const getRoute = () => window.location.hash.slice(1) || 'landing';
+const brand = 'Erolend';
+const getRoute = () => {
+  const route=window.location.hash.slice(1)||'landing';
+  if (route==='overview') return betaMode?'earn':'analytics';
+  if (route==='vaults') return 'portfolio';
+  if (route==='activity') return 'history';
+  return route;
+};
 const short = (value: string) => value.slice(0, 6) + '…' + value.slice(-4);
 const errorText = (error: unknown) => error && typeof error === 'object' && 'shortMessage' in error
   ? String(error.shortMessage) : error instanceof Error ? error.message : 'Operation failed.';
@@ -38,6 +46,7 @@ export function Metric({ label, value, hint }: { label: string; value: string; h
 
 export function App() {
   const [route, setRoute] = useState(getRoute);
+  const docsRoute=route==='docs'||route.startsWith('docs/');
   const [menu, setMenu] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [assetIndex, setAssetIndex] = useState(0);
@@ -385,7 +394,7 @@ export function App() {
   </section>;
 
   const publicVaults:Record<string,{title:string;description:string}>={
-    vaults:{title:'Personal vaults are unavailable on Mainnet',description:'Vault creation, deposits, withdrawals, and signing are disabled in this release.'},
+    portfolio:{title:'Personal vaults are unavailable on Mainnet',description:'Vault creation, deposits, withdrawals, and signing are disabled in this release.'},
     create:{title:'Vault creation is unavailable on Mainnet',description:'There is no production vault factory available through this application.'},
     fund:{title:'Deposits and withdrawals are unavailable on Mainnet',description:'There is no production vault deployment to fund or withdraw from.'},
     emergency:{title:'No production vault to recover',description:'Emergency recovery is available only when the owner has a verified vault on a supported deployment.'},
@@ -408,25 +417,14 @@ export function App() {
     body=<div className="public-overview"><VaultProducts/><section className="overview-note">
       <h2>How a personal vault works</h2><p>Each asset has its own vault. The owner controls withdrawals and can revoke delegated execution.</p>
       <p>Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.</p>
-      <a className="text-button" href="#docs">Read the vault documentation</a>
+      <a className="text-button" href="#docs/personal-vaults">Docs</a>
     </section></div>;
   } else if (betaMode && publicVaults[route]) {
     const message=publicVaults[route];
     body=<div className="availability"><Empty title={message.title}>
       <p>{message.description}</p><a className="text-button" href="#explore">Explore vaults</a>
     </Empty></div>;
-  } else if (route==='overview' && betaMode) {
-    body=<div className="public-overview">
-      <section className="vault-overview"><div><h2>Your vaults</h2><p>Mainnet vaults are planned. Creation, deposits, and allocation are closed.</p></div>
-        <a className="button primary" href="#vaults">View my vaults</a>
-        <dl className="vault-figures"><div><dt>Deposited capital</dt><dd>Unavailable</dd></div>
-          <div><dt>Vault net APY</dt><dd>Unavailable</dd></div><div><dt>Realized earnings</dt><dd>Unavailable</dd></div></dl>
-      </section>
-      <VaultProducts showLink/>
-      <section className="overview-note"><h2>External markets</h2><p>View liquidity, indicative APR, and risk evidence reported for monitored protocols.</p>
-        <a className="text-button" href="#markets">Explore markets</a></section>
-    </div>;
-  } else if (route==='overview' || route==='analytics') {
+  } else if (route==='analytics') {
     body=<>{notice&&<div className="notice">{notice}</div>}<div className="overview-head"><h2>Vault balances</h2>{assetPicker()}</div>
       {vault.data?<div className="metrics">
         <Metric label="Portfolio value" value={showAmount(vault.data.position[0]?vault.data.available+vault.data.position[1]:undefined)}/>
@@ -447,13 +445,14 @@ export function App() {
           </AreaChart></ResponsiveContainer>:<Empty title="No realized strategy events"/>}
       </section></>}
     </>;
-  } else if (route==='explore' || route==='vaults') {
+  } else if (route==='explore' || route==='portfolio') {
     body=<>{route==='explore'&&<VaultProducts/>}<section className="section-block"><div className="overview-head">{assetPicker()}<a className="button secondary" href="#create">Create vault</a></div>
       {notice&&<p className="notice">{notice}</p>}
       <div className="vault-row">{assetLogo()}<div><strong>{asset.symbol} personal vault</strong>
         <p className={vault.data?'mono':undefined}>{vault.data?.address ?? 'No verified vault address found for the selected asset.'}</p></div>
         {vault.data&&<a className="button secondary" href="#fund">Deposit or withdraw</a>}</div>
       <div className="action-strip"><a className="text-button" href="#history">Transaction history</a><a className="text-button" href="#emergency">Emergency withdrawal</a></div>
+      {vault.data&&<a className="text-button" href="#analytics">View vault balances and analytics</a>}
     </section></>;
   } else if (route==='create') {
     body=<section className="form-panel"><p>Choose an asset. The connected wallet will be the immutable owner.</p>
@@ -476,6 +475,9 @@ export function App() {
         <button className="button primary" disabled={!ready||!vault.data||pending||(action==='deposit'&&depositBlocked)}>Review transaction</button>
       </form><a className="text-button" href="#history">Transaction history</a>
     </section>;
+  } else if (route==='borrow') {
+    body=testnetMode?<Empty title="Borrow market research is available on Mainnet"/>:
+      <Suspense fallback={<Skeleton label="Loading borrowing markets…"/>}><Borrow/></Suspense>;
   } else if ((route==='markets'||route==='strategies')&&testnetMode) {
     body=<Empty title="Strategies are unavailable on Testnet">Verified deposits remain idle.</Empty>;
   } else if (route==='markets') {
@@ -500,16 +502,8 @@ export function App() {
       <div className="action-strip"><a className="text-button" href="#strategies">Review strategy eligibility</a>
         {!betaMode&&<a className="text-button" href="#emergency">Emergency withdrawal</a>}</div>
     </section>;
-  } else if (route==='docs') {
-    body=<section className="prose">
-      <h2>Market observations</h2><p>Open a market to see its source and when it was observed. Liquidity and indicative APR describe the external market. Net APY and realized earnings require activity in an Elysium Vault.</p>
-      <h2>Vault custody</h2><p>{betaMode?'Mainnet access is read-only. Vault creation, funding, and signing are unavailable.':
-        testnetMode?'Use a dedicated wallet on chain 99801. Creation requires an approved deployment.':
-        'Use a dedicated development wallet on chain 31337. Run the repository setup to access a local vault.'}</p>
-      <p>Use a verified vault address and its immutable owner to withdraw. The WHYPE vault can return wrapped assets or unwrap them to HYPE.</p>
-      <a className="text-button" href="https://elysium.kinetiq.xyz/docs/connecting-to-elysium" target="_blank" rel="noreferrer">Kinetiq network documentation</a>
-      <p className="attribution">USDC is a mark of Circle Internet Group, Inc. and its affiliates. HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation. Token artwork for kHYPE and KNTQ is by Kinetiq. The Aero icon and Ramses wordmark come from their respective media kits. Uniswap is a trademark of Uniswap Labs. References identify third-party assets and venues.</p>
-    </section>;
+  } else if (docsRoute) {
+    body=<Suspense fallback={<Skeleton label="Loading Docs…"/>}><ProductDocs slug={route==='docs'?'introduction':route.slice(5)}/></Suspense>;
   } else if (route==='emergency') {
     body=<section className="form-panel">
       <p>Idle funds can be withdrawn while deposits are paused. Closing an active position depends on protocol liquidity.</p>{assetPicker()}
@@ -535,7 +529,7 @@ export function App() {
       </section>}
     </section>;
   } else {
-    body=<Empty title="This route is unavailable"><a className="text-button" href="#overview">Go to Overview</a></Empty>;
+    body=<Empty title="This route is unavailable"><a className="text-button" href="#earn">Go to Earn</a></Empty>;
   }
 
   const preview = confirm==='create' ? 'Create a '+asset.symbol+' vault owned by '+address :
@@ -546,9 +540,10 @@ export function App() {
     (action==='deposit'&&!native?'. Your wallet may also request an exact-token allowance.':'.');
 
   return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions} readOnly={betaMode}>
-    <div className={'page-heading'+(route==='earn'?' earn-heading':'')}>
+    {!docsRoute&&<div className={'page-heading'+(route==='earn'||route==='borrow'?' earn-heading':'')}>
       <h1>{pageTitle(route)}</h1>{route==='earn'&&<p>Explore personal vaults and review lending markets on Elysium.</p>}
-    </div>
+      {route==='borrow'&&<p>Explore borrowing markets and access liquidity against supported collateral without selling your assets.</p>}
+    </div>}
     {releaseNotice}{status}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}

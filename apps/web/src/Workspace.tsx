@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, Vault, X,
-  Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
+  Landmark, Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { Brand, Dialog, Empty, IconButton } from './Ui';
 
 type Page = {id:string; label:string; icon:LucideIcon};
 const navigation: Page[] = [
-  {id:'earn',label:'Earn',icon:Layers3},{id:'markets',label:'Markets',icon:Compass},{id:'vaults',label:'My vaults',icon:Wallet},
-  {id:'history',label:'Activity',icon:Activity},{id:'security',label:'Security & risk',icon:ShieldCheck},{id:'docs',label:'Documentation',icon:BookOpen},
+  {id:'earn',label:'Earn',icon:Layers3},{id:'borrow',label:'Borrow',icon:Landmark},{id:'portfolio',label:'Portfolio',icon:Wallet},
+  {id:'markets',label:'Markets',icon:Compass},{id:'history',label:'Activity',icon:Activity},{id:'docs',label:'Docs',icon:BookOpen},
 ];
-const shortcuts: Page[] = [...navigation,{id:'landing',label:'Home',icon:House},{id:'overview',label:'Overview',icon:House},
+const shortcuts: Page[] = [...navigation,{id:'landing',label:'Home',icon:House},{id:'security',label:'Security & risk',icon:ShieldCheck},
   {id:'explore',label:'Explore vaults',icon:Vault},{id:'analytics',label:'Analytics',icon:ChartNoAxesCombined},{id:'settings',label:'Settings',icon:Settings},
   {id:'strategies',label:'Strategies',icon:Layers3},{id:'create',label:'Create vault',icon:CirclePlus},
   {id:'fund',label:'Deposit & withdraw',icon:SlidersHorizontal},{id:'emergency',label:'Emergency withdrawal',icon:ShieldCheck}];
-const parents: Record<string,string> = {create:'vaults',fund:'vaults',strategies:'markets',emergency:'security'};
+const parents: Record<string,string> = {create:'portfolio',fund:'portfolio',analytics:'portfolio',strategies:'markets',emergency:'portfolio'};
 const privateRoutes=new Set(['analytics','settings','create','fund','emergency']);
 export const pageTitle = (route:string) => shortcuts.find(page=>page.id===route)?.label ?? 'Page unavailable';
 
@@ -68,14 +68,14 @@ export function Workspace({ brand, route, menu, setMenu, wallet, readOnly, child
     window.addEventListener('keydown',listen);
     return ()=>{window.removeEventListener('keydown',listen);desktop.removeEventListener('change',handleResize);};
   },[menu,setMenu]);
-  const parent = parents[route];
+  const parent = route.startsWith('docs/')?'docs':parents[route];
   const pages=readOnly?navigation:[...navigation,{id:'settings',label:'Settings'}];
   return <div className="shell">
     <a href="#workspace-content" className="skip-link" onClick={event=>{event.preventDefault();document.getElementById('workspace-content')?.focus();}}>Skip to content</a>
     <header className="topbar"><div className="topbar-inner"><Brand name={brand}/>
       <nav aria-label="Primary" id="workspace-navigation" className={'horizon-nav'+(menu?' open':'')} ref={navRef}>
         {pages.map(({id,label})=><a key={id} href={'#'+id} className={route===id||parent===id?'active':''}
-          aria-current={route===id?'page':undefined} onClick={()=>setMenu(false)}>{label}</a>)}
+          aria-current={route===id||parent===id?'page':undefined} onClick={()=>setMenu(false)}>{label}</a>)}
       </nav>
       <div className="top-actions"><IconButton label="Search workspace" onClick={()=>setSearch(true)}><Search aria-hidden="true"/></IconButton>{wallet}
         <button type="button" ref={mobileToggle} className="icon-button mobile-toggle" aria-label="Toggle navigation" aria-expanded={menu}

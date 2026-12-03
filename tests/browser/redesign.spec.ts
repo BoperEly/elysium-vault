@@ -10,7 +10,7 @@ const publicApi = 'https://elysium-vault-api.boperely-elysium.workers.dev';
 test('workspace navigation and live market controls work with keyboard and pointer', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
   await page.setViewportSize({width:1440,height:1000});
-  await page.goto(preview+'/#overview');
+  await page.goto(preview+'/#portfolio');
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await expect(page.locator('aside')).toHaveCount(0);
   await page.keyboard.press('Control+k');
@@ -65,14 +65,14 @@ test('workspace navigation and live market controls work with keyboard and point
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
   await toggle.click();
-  await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Security & risk'}).click();
-  await expect(page.getByRole('heading',{name:'Security & risk',exact:true})).toBeVisible();
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Portfolio'}).click();
+  await expect(page.getByRole('heading',{name:'Portfolio',exact:true})).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
 });
 
 test('vault product pages are separate from all live market pairs', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
-  for (const route of ['landing','explore','overview']) {
+  for (const route of ['landing','explore']) {
     await page.goto(preview+'/#'+route);
     const planned=page.getByRole('region',{name:'Planned Mainnet vaults'});
     await expect(planned.getByRole('heading',{name:'USDC Vault'})).toBeVisible();
@@ -81,7 +81,6 @@ test('vault product pages are separate from all live market pairs', async ({page
     await expect(planned.locator('img.asset-icon')).toHaveCount(2);
     await expect(page.locator('.market-table')).toHaveCount(0);
   }
-  await expect(page.locator('.vault-figures dd')).toHaveText(['Unavailable','Unavailable','Unavailable']);
   await page.goto(preview+'/#landing');
   const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
   await page.getByRole('link',{name:'Open app',exact:true}).click();
@@ -167,11 +166,46 @@ test('reduced motion keeps controls and evidence visible without entrance animat
   expect(await page.getByRole('heading',{level:1}).evaluate(node=>getComputedStyle(node).animationName)).toBe('none');
   expect(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme)).toBe('light');
   await expect(page.getByRole('region',{name:'Planned Mainnet vaults'})).toBeVisible();
+  await expect(page.locator('.shower-still img')).toHaveCount(3);
+  await expect(page.locator('.shower-asset')).toHaveCount(0);
 });
 
-const routes={landing:'Your capital. Your control.',earn:'Earn',overview:'Overview',vaults:'My vaults',explore:'Explore vaults',create:'Create vault',
+test('Erolend Borrow and Docs use verified read-only content', async ({page}) => {
+  test.skip(!preview,'Start the redesign dev preview with the discovery proxy');
+  const live=page.waitForResponse(response=>new URL(response.url()).pathname==='/discovery'&&response.ok());
+  await page.goto(preview+'/#borrow');
+  const data=await (await live).json();
+  expect(data.productionEnabled).toBe(false);
+  const table=page.getByRole('table',{name:'Verified borrow markets'});
+  await expect(table.locator('tbody tr')).toHaveCount(data.opportunities.filter((row:{venue:string;kind:string})=>row.venue==='Kinlend'&&row.kind==='lending').length);
+  await page.getByRole('searchbox',{name:'Search borrow markets'}).fill('WHYPE');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await table.getByRole('button',{name:'Details for WHYPE / USDC'}).click();
+  const details=page.getByRole('dialog');
+  await expect(details.getByText('Kinlend',{exact:true})).toBeVisible();
+  await expect(details.getByText('77%',{exact:true})).toBeVisible();
+  await expect(details.getByText('Not qualified',{exact:true})).toBeVisible();
+  await expect(details.getByRole('button',{name:/repay|sign|supply|connect/i})).toHaveCount(0);
+  await details.getByRole('link',{name:'Collateral and liquidation'}).click();
+  const nav=page.getByRole('navigation',{name:'Docs articles',exact:true});
+  await expect(nav.getByRole('link')).toHaveCount(26);
+  const anchors=await nav.getByRole('link').evaluateAll(links=>links.map(link=>({url:link.getAttribute('href'),title:link.textContent?.trim()})));
+  expect(new Set(anchors.map(link=>link.url)).size).toBe(26);
+  for (const {url,title} of anchors) {
+    await page.goto(preview+'/'+url);
+    await expect(page.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Browse docs'}).click();
+  await nav.getByRole('searchbox').fill('terms of use');
+  await nav.getByRole('link',{name:'Terms of Use — Draft'}).click();
+  await expect(page.getByRole('note')).toContainText('Draft for owner and legal review');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
+
+const routes={landing:'Your capital. Your possibilities.',earn:'Earn',borrow:'Borrow',overview:'Earn',vaults:'Portfolio',explore:'Explore vaults',create:'Create vault',
   fund:'Deposit & withdraw',strategies:'Strategies',markets:'Markets',analytics:'Analytics',history:'Activity',security:'Security & risk',
-  docs:'Documentation',settings:'Settings',emergency:'Emergency withdrawal'};
+  docs:'Introduction',settings:'Settings',emergency:'Emergency withdrawal'};
 test('every redesign route fits desktop, tablet and mobile widths', async ({page}) => {
   test.skip(!preview,'Start the redesign dev preview');
   test.setTimeout(180_000);

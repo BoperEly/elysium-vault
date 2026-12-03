@@ -7,13 +7,9 @@ import { classifyOpportunity, defaultDiscoveryPolicy, type DiscoveryPolicy, type
 import { marketAssetsFor, ProtocolIcon, TokenIcon } from './AssetIcons';
 import { atomicValue, formatObservationAge, sourceLink, verifiedObservation } from './marketEvidence';
 import { Dialog, Empty, Skeleton, Status, Value } from './Ui';
+import { discoveryApi as api, readDiscovery, useDiscoveryFeed } from './discoveryFeed';
 
-type Result = {opportunities:Opportunity[];policy:{allocation:string;withdrawalBufferBps:number;maxUtilizationBps:number;maxSlippageBps:number;
-  horizonDays:number;maximumAgeSeconds:number;executionCost:string|null};venues:{venue:string;status:string}[]};
 type Sample={block:string;observedAt:number;observation:Opportunity};
-const loopback=['localhost','127.0.0.1'];
-const localBrowser=loopback.includes(window.location.hostname);
-const api=import.meta.env.VITE_DISCOVERY_API || (import.meta.env.DEV&&localBrowser?'http://127.0.0.1:8788':'');
 const amount=(value:string|null|undefined,decimals=6,unit='USDC')=>atomicValue(value)?formatUnits(BigInt(value),decimals)+' '+unit:'Unavailable';
 const percent=(value:number|null|undefined)=>typeof value==='number'?(value/100).toFixed(2)+'%':'Unavailable';
 const kindLabel=(kind:Opportunity['kind'])=>kind==='lending'?'Lending':'Liquidity pool';
@@ -30,14 +26,6 @@ function MarketPair({market,tokens}:{market:Opportunity;tokens:ReturnType<typeof
     <TokenIcon chainId={market.chainId} address={token.address}/><span title={token.name}>{token.symbol}</span>
     {index<tokens.length-1&&<span aria-hidden="true" className="pair-divider">/</span>}
   </span>)}</span>;
-}
-
-async function readDiscovery(path:string) {
-  const endpoint=new URL(path,api);
-  if (endpoint.protocol!=='https:' && !(localBrowser&&endpoint.protocol==='http:'&&loopback.includes(endpoint.hostname))) throw Error('Untrusted discovery endpoint');
-  const response=await fetch(endpoint,{signal:AbortSignal.timeout(8000)});
-  if (!response.ok) throw Error('Discovery feed unavailable');
-  return response.json();
 }
 
 function MarketHistory({market}:{market:Opportunity}) {
@@ -120,18 +108,7 @@ export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
   const [eligibility,setEligibility]=useState('');
   const [activeMarket,setActiveMarket]=useState<string>();
   const [sort,setSort]=useState<{key:SortKey;ascending:boolean}>({key:'cash',ascending:false});
-  const feed=useQuery({queryKey:['discovery',api],enabled:Boolean(api),refetchInterval:30_000,staleTime:15_000,
-    queryFn:async():Promise<Result>=>{
-      const data=await readDiscovery('/discovery');
-      if (data.chainId!==99901 || data.productionEnabled!==false || !Array.isArray(data.opportunities) || !Array.isArray(data.venues) ||
-        !atomicValue(data.policy?.allocation)) throw Error('Discovery response unavailable');
-      const policy=data.policy as Result['policy'];
-      if (![policy.withdrawalBufferBps,policy.maxUtilizationBps,policy.maxSlippageBps,policy.horizonDays,policy.maximumAgeSeconds].every(value=>Number.isSafeInteger(value)&&value>0) ||
-        (policy.executionCost!==null&&!atomicValue(policy.executionCost))) throw Error('Discovery policy is unavailable');
-      const opportunities=data.opportunities.filter(verifiedObservation);
-      if (data.opportunities.length&&!opportunities.length) throw Error('No verified observations');
-      return {opportunities,policy,venues:data.venues.filter((venue:{venue?:unknown;status?:unknown}|null)=>typeof venue?.venue==='string'&&typeof venue.status==='string')};
-    }});
+  const feed=useDiscoveryFeed();
   const configured=feed.data?.policy;
   const base=BigInt(configured?.allocation ?? defaultDiscoveryPolicy.allocation);
   const selected=allocation?BigInt(allocation):base;

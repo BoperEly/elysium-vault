@@ -19,7 +19,7 @@ async function captureDialog(page:Page,name:string) {
 test('landing, dashboard and strategy states navigate on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 842 });
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:'Your capital. Your control.'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Your capital. Your possibilities.'})).toBeVisible();
   await page.getByRole('link', { name: 'Open app' }).click();
   await expect(page.getByRole('heading', { name: 'Earn', level:1 })).toBeVisible();
   await expect(page.getByRole('region',{name:'Planned Mainnet vaults'})).toBeVisible();
@@ -131,7 +131,7 @@ test('injected development wallet creates, wraps, partially withdraws and exits 
   await revoke.click();
   await page.getByRole('button',{name:'Simulate and sign'}).click();
   await expect(revoke).toBeDisabled();
-  await page.getByRole('link',{name:'Security & risk'}).click();
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Portfolio'}).click();
   await page.getByRole('link',{name:'Emergency withdrawal'}).click();
   await expect(page.getByText('Available idle 0.5 WHYPE')).toBeVisible();
 });
