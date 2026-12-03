@@ -5,15 +5,18 @@ const good: Evaluation = {
   chainId: 99901, vault: 'vault', strategy: 'strategy', observationBlock: 50n, now: 10_000, observedAt: 9980,
   lastExecutedAt: null, enabled: true, risk: 'low', exitAvailable: true, liquidAssets: 100n, eligibleCapital: 1_000n,
   existingAllocation: 0n, requestedAllocation: 50n, observedStrategyProfit: 25n, expectedGrossBenefit: 25n,
-  gasCost: 3n, expectedSlippageCost: 4n, expectedImpermanentLoss: 2n, exposureBps: 500, slippageBps: 20,
+  gasCost: 3n, expectedProtocolFees: 1n, expectedOperatingCost: 2n, expectedSlippageCost: 4n,
+  expectedImpermanentLoss: 2n, exposureBps: 500, slippageBps: 20,
   marketPrice: {source:'pool-twap',observedAt:9980,quotePerAssetWad:100n},
   referencePrice: {source:'verified-reference-test',observedAt:9980,quotePerAssetWad:100n},
 };
 
 describe('dry-run policy', () => {
   it('prices all costs in the input asset and applies the minimum benefit', () => {
-    expect(evaluate(good, 'conservative', 10n)).toMatchObject({ eligible: true, netBenefit: 16n, mode: 'dry-run' });
-    expect(evaluate(good, 'conservative', 17n).eligible).toBe(false);
+    expect(evaluate(good, 'conservative', 10n)).toMatchObject({ eligible: true, netBenefit: 13n, mode: 'dry-run' });
+    expect(evaluate(good, 'conservative', 14n).eligible).toBe(false);
+    expect(evaluate({...good,expectedOperatingCost:-1n}, 'conservative', 1n)).toMatchObject({eligible:false,netBenefit:null});
+    expect(evaluate({...good,lastExecutedAt:NaN}, 'conservative', 1n).eligible).toBe(false);
   });
 
   it('fails closed for stale data, slippage, excessive allocation and unavailable exit', () => {
@@ -43,6 +46,18 @@ describe('dry-run policy', () => {
     const estimateGas = async () => 100n;
     await expect(engine.simulate(decision, { call, estimateGas })).rejects.toThrow('RPC offline');
     await expect(engine.simulate(decision, { call, estimateGas })).resolves.toBe(100n);
+  });
+
+  it('never reuses another transport’s successful simulation or permission result', async () => {
+    const engine = new DryRunExecutor();
+    const decision = evaluate(good, 'balanced', 10n);
+    const accepted = {call:async()=>undefined,estimateGas:async()=>100n};
+    const rejected = {call:vi.fn(async()=>{throw Error('Different simulation rejected');}),estimateGas:async()=>100n};
+    const first = engine.simulate(decision,accepted);
+    await expect(engine.simulate(decision,rejected)).rejects.toThrow('Different simulation rejected');
+    await expect(first).resolves.toBe(100n);
+    await expect(engine.simulate(decision,rejected)).rejects.toThrow('Different simulation rejected');
+    expect(rejected.call).toHaveBeenCalledTimes(2);
   });
 
   it('rejects unavailable, circular, stale and divergent price observations', () => {

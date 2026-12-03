@@ -24,6 +24,8 @@ export interface Evaluation {
   observedStrategyProfit: bigint;
   expectedGrossBenefit: bigint;
   gasCost: bigint;
+  expectedProtocolFees: bigint;
+  expectedOperatingCost: bigint;
   expectedSlippageCost: bigint;
   expectedImpermanentLoss: bigint;
   exposureBps: number;
@@ -42,12 +44,14 @@ export function evaluate(input: Evaluation, profile: Profile, minimumBenefit: bi
   const policy = policies[profile];
   const reason: string[] = [];
   const id = [input.chainId, input.vault.toLowerCase(), input.strategy.toLowerCase(), input.observationBlock, input.requestedAllocation].join('/');
-  const netBenefit = input.expectedGrossBenefit - input.gasCost - input.expectedSlippageCost - input.expectedImpermanentLoss;
+  const costs = [input.gasCost, input.expectedProtocolFees, input.expectedOperatingCost,
+    input.expectedSlippageCost, input.expectedImpermanentLoss];
+  const costsKnown = costs.every(cost => typeof cost === 'bigint' && cost >= 0n);
+  const netBenefit = costsKnown ? costs.reduce((remaining, cost) => remaining - cost, input.expectedGrossBenefit) : null;
 
   if (profile === 'advanced' && !advancedEnabled) reason.push('Advanced profile disabled');
   if (minimumBenefit <= 0n || input.observationBlock <= 0n || input.eligibleCapital <= 0n ||
-    input.existingAllocation < 0n || input.requestedAllocation <= 0n || input.gasCost < 0n ||
-    input.expectedSlippageCost < 0n || input.expectedImpermanentLoss < 0n) reason.push('Invalid observation or bound');
+    input.existingAllocation < 0n || input.requestedAllocation <= 0n || !costsKnown) reason.push('Invalid observation or bound');
   if (!input.enabled || !input.exitAvailable) reason.push('Strategy or exit unavailable');
   if (!Number.isSafeInteger(input.now) || !Number.isSafeInteger(input.observedAt) ||
     input.observedAt > input.now || input.now - input.observedAt > 120) reason.push('Oracle observation unavailable or stale');
@@ -61,13 +65,17 @@ export function evaluate(input: Evaluation, profile: Profile, minimumBenefit: bi
     const delta = market.quotePerAssetWad - reference.quotePerAssetWad;
     if ((delta < 0n ? -delta : delta)*10000n > reference.quotePerAssetWad*100n) reason.push('Price deviation limit');
   }
-  if (input.lastExecutedAt !== null && input.now - input.lastExecutedAt < policy.cooldown) reason.push('Cooldown active');
+  if (input.lastExecutedAt !== null) {
+    if (!Number.isSafeInteger(input.lastExecutedAt) || input.lastExecutedAt < 0 || input.lastExecutedAt > input.now) {
+      reason.push('Execution history unavailable or invalid');
+    } else if (input.now - input.lastExecutedAt < policy.cooldown) reason.push('Cooldown active');
+  }
   if (input.requestedAllocation > input.liquidAssets) reason.push('Insufficient liquidity');
   if (input.existingAllocation + input.requestedAllocation > input.eligibleCapital * policy.maxBps / 10_000n) reason.push('Allocation limit');
   if (!Number.isInteger(input.exposureBps) || input.exposureBps < 0 || input.exposureBps > policy.maxExposureBps) reason.push('Exposure limit');
   if (!Number.isInteger(input.slippageBps) || input.slippageBps < 0 || input.slippageBps > policy.maxSlippageBps) reason.push('Slippage limit');
   if (input.risk === 'high' || (profile === 'conservative' && input.risk !== 'low')) reason.push('Protocol risk exceeds profile');
-  if (input.observedStrategyProfit <= 0n || netBenefit < minimumBenefit) reason.push('Insufficient observed or expected net benefit');
+  if (input.observedStrategyProfit <= 0n || netBenefit === null || netBenefit < minimumBenefit) reason.push('Insufficient observed or expected net benefit');
 
   return { id, mode: 'dry-run' as const, eligible: reason.length === 0, netBenefit, reason };
 }
@@ -84,34 +92,42 @@ export type DryRunTransport = {
   circuitOpen?: () => boolean;
 };
 
+type SimulationCache = {
+  completed: Map<string, bigint>;
+  inFlight: Map<string, Promise<bigint>>;
+};
+
 export class DryRunExecutor {
-  private readonly completed = new Map<string, bigint>();
-  private readonly inFlight = new Map<string, Promise<bigint>>();
+  private readonly simulations = new WeakMap<DryRunTransport, SimulationCache>();
 
   simulate(decision: ReturnType<typeof evaluate>, transport: DryRunTransport) {
     if (!decision.eligible) return Promise.reject(new Error(decision.reason.join(', ')));
     if (transport.circuitOpen?.()) return Promise.reject(Error('Executor circuit is open'));
-    const cached = transport.permissionAvailable ? undefined : this.completed.get(decision.id);
-    if (cached !== undefined) return transport.maximumGas !== undefined && cached > transport.maximumGas
-      ? Promise.reject(Error('Gas budget exceeded')) : Promise.resolve(cached);
-    const existing = this.inFlight.get(decision.id);
+    let cache = this.simulations.get(transport);
+    if (!cache) {
+      cache = { completed: new Map(), inFlight: new Map() };
+      this.simulations.set(transport, cache);
+    }
+    const { completed, inFlight } = cache;
+    const cached = transport.permissionAvailable ? undefined : completed.get(decision.id);
+    if (cached !== undefined) return this.checkResult(Promise.resolve(cached), transport);
+    const existing = inFlight.get(decision.id);
     if (existing) return this.checkResult(existing, transport);
-    const promise = Promise.resolve().then(() => this.run(decision.id, transport));
-    this.inFlight.set(decision.id, promise);
+    const promise = this.run(transport).then(gas => {
+      if (!transport.permissionAvailable) {
+        if (completed.size >= 256) completed.clear();
+        completed.set(decision.id, gas);
+      }
+      return gas;
+    }).finally(() => inFlight.delete(decision.id));
+    inFlight.set(decision.id, promise);
     return promise;
   }
 
-  private async run(id: string, transport: DryRunTransport) {
-    try {
-      if (transport.permissionAvailable && !await transport.permissionAvailable()) throw Error('Executor permission revoked');
-      await transport.call();
-      const gas = await this.checkResult(transport.estimateGas(), transport);
-      if (this.completed.size >= 256) this.completed.clear();
-      this.completed.set(id, gas);
-      return gas;
-    } finally {
-      this.inFlight.delete(id);
-    }
+  private async run(transport: DryRunTransport) {
+    if (transport.permissionAvailable && !await transport.permissionAvailable()) throw Error('Executor permission revoked');
+    await transport.call();
+    return this.checkResult(transport.estimateGas(), transport);
   }
 
   private async checkResult(result: Promise<bigint>, transport: DryRunTransport) {

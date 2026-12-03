@@ -1,54 +1,144 @@
-# Elysium Vault
+# Erolend
 
-Elysium Vault is an original personal-vault application for Kinetiq Elysium. The initial implementation supports owner-controlled idle deposits and withdrawals on a loopback Anvil fork with canonical WHYPE and USDC. The default web build is a read-only mainnet explorer. Strategy allocation and public deposits are disabled.
+<img src="apps/web/public/assets/brand/erolend.webp" width="112" alt="Erolend logo">
 
-**Experimental and unaudited.** The public beta shows read-only mainnet evidence and does not connect a signing wallet. Rates and liquidity observations are research inputs. Original code is distributed under the MIT License. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security disclosures](SECURITY.md)
+**The open capital layer for Elysium.**
 
-## Start locally
+[Website](https://erolend.xyz) · [Launch App](https://erolend.xyz/earn) · [Docs](https://erolend.xyz/docs) · [X](https://x.com/erolend)
 
-Required tools are Node.js 24.17.0 LTS, pnpm 11.25.0 and Foundry 1.9.0. Commands use PowerShell. Use `pnpm` on Unix.
+Erolend is an independent, open-source decentralized finance project building a unified experience for lending, borrowing, and non-custodial vault strategies on Elysium.
 
-```powershell
-pnpm.cmd install --frozen-lockfile
-forge build
-pnpm.cmd abi:export
-```
+Designed around user ownership, transparent markets, and risk-aware capital allocation, Erolend aims to simplify how users discover and interact with decentralized financial opportunities.
 
-On Windows, if Foundry cannot download the compiler, run `node contracts/script/get-solc-windows.mjs` then `forge build --use ./.tools/solc-0.8.30.exe`. The download is checked against the published SHA-256.
+## Overview
 
-In a separate terminal, start a loopback fork using local chain ID 31337.
+Decentralized capital markets are often fragmented across multiple protocols, interfaces, and financial strategies.
 
-```powershell
-anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --fork-url https://rpc.elysium.kinetiq.xyz --silent
-```
+Erolend brings market discovery, portfolio monitoring, and developing financial infrastructure together within a single application.
 
-Deploy to that fork, then start the browser application.
+Our vision is to create an accessible capital layer where users can explore opportunities, manage supported positions, and eventually access qualified financial strategies while retaining control of their assets.
 
-```powershell
-pnpm.cmd local:deploy
-$env:VITE_MODE = 'local'
-pnpm.cmd dev
-```
+## Products
 
-Open [the local preview](http://127.0.0.1:5173/). For a dedicated development wallet, pass its **public address** to `node contracts/script/local.mjs <public-address>` instead of the first deployment command. The script gives that address a local HYPE balance using Anvil. Select WHYPE as the asset and native HYPE as the deposit input to exercise wrapping. USDC deposits need a local USDC balance. Set your wallet network to loopback RPC, chain 31337 and symbol HYPE. Use a development-only account. No wallet secrets are handled by the application or the deployment script.
+### Earn
 
-## Checks
+A non-custodial vault product in development, designed to provide access to qualified lending and capital allocation strategies.
 
-```powershell
-pnpm.cmd typecheck
-pnpm.cmd lint
-pnpm.cmd test
-pnpm.cmd build
-pnpm.cmd contracts:test
-pnpm.cmd network:verify
-forge test --match-path contracts/test/ElysiumFork.t.sol --fork-url https://rpc.elysium.kinetiq.xyz -vv
-$env:E2E_LOCAL = '1'
-$env:PLAYWRIGHT_CHANNEL = 'msedge'
-pnpm.cmd test:browser
-pnpm.cmd executor:dry
-pnpm.cmd --filter '@elysium/api' dev
-```
+Explore available market observations, indicative rates, and supported assets.
 
-Browser tests require a running frontend and freshly deployed local fork for the wallet flow. Set `PLAYWRIGHT_CHANNEL=msedge` for an installed Edge browser or install Playwright’s Chromium. Source and operating notes are in [Architecture](docs/ARCHITECTURE.md), [Deployment](docs/DEPLOYMENT.md), and [Security](SECURITY.md).
+[Explore Earn](https://erolend.xyz/earn)
 
-Phase 2 records Kinlend market reads and DEX quotes in the [market evidence](docs/PHASE2_MARKETS.md). The [deployment runbook](docs/DEPLOYMENT.md) covers the local D1 fixture, disposable executor recovery test and unsigned testnet preparation.
+### Borrow
+
+A unified interface for discovering collateralized borrowing opportunities across supported Elysium lending markets.
+
+Compare collateral assets, available liquidity, borrowing rates, liquidation parameters, and market-specific risks.
+
+[Explore Borrow](https://erolend.xyz/borrow)
+
+### Markets
+
+Discover decentralized financial markets through verified blockchain observations.
+
+Explore market liquidity, lending opportunities, interest rates, supported assets, and strategy eligibility.
+
+[Explore Markets](https://erolend.xyz/markets)
+
+### Portfolio
+
+Connect a compatible wallet to view supported asset balances and existing positions across verified lending markets.
+
+Portfolio is designed to provide transparent, consolidated financial information without requiring spending authorization.
+
+[Explore Portfolio](https://erolend.xyz/portfolio)
+
+## How Erolend Works
+
+Erolend separates its application interface, market discovery infrastructure, personal vault contracts, strategy integration, and execution permissions.
+
+The architecture is designed around several core components:
+
+- **Application** — A unified interface for discovering markets and monitoring supported positions.
+- **Market discovery** — Blockchain-backed observations of external financial markets.
+- **Personal vaults** — Isolated, owner-controlled smart contract infrastructure under development.
+- **Strategy integration** — Controlled interaction with qualified external financial protocols.
+- **Execution engine** — Restricted and explicitly authorized financial operations under development.
+
+A discovered market is not automatically approved for production allocation.
+
+Strategy eligibility depends on pricing reliability, liquidity, execution economics, protocol behavior, and security requirements.
+
+## Core Principles
+
+- User-controlled ownership.
+- Transparent and verifiable financial data.
+- Risk-aware capital allocation.
+- Restricted execution permissions.
+- Open-source infrastructure.
+- Responsible development and financial activation.
+
+Erolend does not promise fixed returns, guaranteed profits, or risk-free financial activity.
+
+## Built on Elysium
+
+Erolend is currently focused on the Elysium ecosystem.
+
+Its market discovery infrastructure observes supported on-chain financial opportunities and external protocol data.
+
+Erolend is an independent project. External protocol integration does not imply an official partnership or endorsement.
+
+## Current Availability
+
+The public Erolend application currently supports:
+
+- Live market discovery.
+- Read-only wallet connectivity.
+- Supported asset balances.
+- Verified lending position monitoring.
+- Borrowing market exploration.
+- Product documentation.
+
+Direct lending and borrowing integrations and personal vault functionality have been exercised in controlled development environments.
+
+Mainnet financial execution, personal vault deposits, borrowing execution, and automated capital allocation remain disabled pending applicable release requirements.
+
+Development tests are not equivalent to an independent security audit or production deployment.
+
+## Security
+
+Erolend's architecture is designed around asset isolation, owner-controlled withdrawals, restricted permissions, and conservative strategy admission.
+
+The project uses automated testing, static analysis, and local blockchain fork testing.
+
+An independent production security audit has not yet been completed.
+
+All decentralized financial activity involves risk, including smart contract vulnerabilities, liquidity shortages, liquidation, oracle failures, and asset losses.
+
+Read the [Security Policy](SECURITY.md) and [Erolend Docs](https://erolend.xyz/docs) for additional information.
+
+## Open Source
+
+Erolend's original source code is available under the MIT License.
+
+The repository contains the application, market data infrastructure, smart contracts, SDK, configuration packages, and supporting technical documentation.
+
+For development setup, architecture, and testing instructions, see:
+
+- [Development Guide](docs/DEVELOPMENT.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security Policy](SECURITY.md)
+- [License](LICENSE)
+
+## Official Links
+
+| Resource | Link |
+| --- | --- |
+| Website | https://erolend.xyz |
+| Application | https://erolend.xyz/earn |
+| Documentation | https://erolend.xyz/docs |
+| X | https://x.com/erolend |
+| GitHub | https://github.com/erolend/erolend |
+
+No official Erolend token has been announced.
+
+Always verify project announcements and links through official channels.

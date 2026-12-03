@@ -13,6 +13,7 @@ RPC_URL = "https://elysium-rpc.publicnode.com"
 RPC_FALLBACK = "https://elysium.drpc.org"
 RPC_RESERVE = "https://rpc.elysium.kinetiq.xyz"
 BETA_ORIGIN = "https://elysium-vault-5r9.pages.dev"
+RELEASE_ORIGIN = "https://erolend.xyz"
 
 [[d1_databases]]
 binding = "DB"

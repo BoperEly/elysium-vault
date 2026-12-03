@@ -1,13 +1,19 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
+import { formatTitle, publicPages, slugFor, website } from './src/siteMetadata';
 
 const envDir = fileURLToPath(new URL('../../', import.meta.url));
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, envDir);
+  const docs = (await readFile(new URL('./src/product-docs.md', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const articlePages = Object.fromEntries([...docs.matchAll(/^## (.+)$/gm)].map(([, title]) =>
+    ['/docs/' + slugFor(title), [title, `Read ${title} in the Erolend documentation.`]]));
+  const pages = { ...publicPages, ...articlePages };
   const publicBeta = env.VITE_PUBLIC_BETA === '1';
   const testnetRelease = env.VITE_MODE === 'testnet';
   const rpcOrigin = 'https://rpc.elysium.kinetiq.xyz';
@@ -30,6 +36,14 @@ export default defineConfig(({ mode }) => {
   ].join('\n');
   return {
   envDir,
+  define: { __EROLEND_DOC_PAGES__: JSON.stringify(articlePages) },
+  server: command === 'serve' && process.env.ELYSIUM_PREVIEW_PROXY === '1' ? {
+    proxy: {
+      '^/discovery(?:/history)?(?:\\?|$)': {
+        target: 'https://elysium-vault-api.boperely-elysium.workers.dev', changeOrigin: true,
+      },
+    },
+  } : undefined,
   plugins: [react(), tailwind(), {
     name: 'loopback-deployment',
     configureServer(server) {
@@ -52,6 +66,30 @@ export default defineConfig(({ mode }) => {
     apply: 'build',
     generateBundle() {
       if (publicBeta || testnetRelease) this.emitFile({ type: 'asset', fileName: '_headers', source: headers });
+    },
+    async writeBundle({ dir }) {
+      if (!dir) return;
+      // Pages serves these files at extensionless URLs and uses its SPA fallback for other paths.
+      const index = await readFile(join(dir, 'index.html'), 'utf8');
+      const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+      await Promise.all(Object.entries(pages).filter(([path]) => path !== '/').map(async ([path, [label, summary]]) => {
+        const title = escape(formatTitle(label));
+        const description = escape(summary);
+        const url = website + path;
+        const html = index.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+          .replace(/(rel="canonical" href="|property="og:url" content=")[^"]+/g, '$1' + url)
+          .replace(/((?:name="description"|property="og:description"|name="twitter:description") content=")[^"]+/g, '$1' + description)
+          .replace(/((?:property="og:title"|name="twitter:title") content=")[^"]+/g, '$1' + title);
+        const file = join(dir, path.slice(1) + '.html');
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, html);
+      }));
+      const urls = Object.keys(pages).map(path => `  <url><loc>${website + path}</loc></url>`).join('\n');
+      await writeFile(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+      for (const folder of ['assets', 'fonts']) {
+        await mkdir(join(dir, folder), { recursive: true });
+        await writeFile(join(dir, folder, '404.html'), '<!doctype html><title>Asset unavailable</title><h1>Asset unavailable</h1>');
+      }
     },
   }],
   build: {

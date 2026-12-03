@@ -13,14 +13,13 @@ const activeChain = mode==='testnet' && testnetChain ? testnetChain :
   import.meta.env.DEV && mode==='local' ? appChain(true) : publicChain;
 const config = createConfig({
   chains: [activeChain],
-  connectors: mode==='beta' ? [] : [injected({ shimDisconnect: true })],
-  multiInjectedProviderDiscovery: mode!=='beta',
+  connectors: [injected({ shimDisconnect: true })],
+  multiInjectedProviderDiscovery: true,
   transports: { [activeChain.id]: http(activeChain.rpcUrls.default.http[0]) },
 });
 const query = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
-if (import.meta.env.VITE_BRAND_NAME) document.title = import.meta.env.VITE_BRAND_NAME;
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><WagmiProvider config={config} reconnectOnMount={mode!=='beta'}>
+  <StrictMode><WagmiProvider config={config}>
     <QueryClientProvider client={query}><App /></QueryClientProvider>
   </WagmiProvider></StrictMode>,
 );

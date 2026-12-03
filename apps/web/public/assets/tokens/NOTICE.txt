@@ -1,0 +1,34 @@
+Token artwork credits
+
+USDC is a mark of Circle Internet Group, Inc. and its affiliates. The USDC
+token mark is displayed at the brand kit's 32 px digital minimum.
+https://www.circle.com/pressroom#brand-kit
+
+HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation.
+WHYPE is presented using the underlying HYPE mark.
+https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit
+
+kHYPE and KNTQ artwork is from Kinetiq.
+https://kinetiq.xyz/brand#token-icons
+
+MONTRA, LiquidV, and UNSEEN marks come from their issuer-published Elysium
+token profiles. MONTRA and LiquidV are unmodified. UNSEEN was resized and
+encoded as WebP. These marks identify the respective tokens.
+https://montraxyz.com/docs/build
+
+The purple ETH diamond identifies the underlying ETH in Unit Ethereum.
+Artwork by ethereum.org / Ethereum Foundation under CC BY 4.0. The original
+was resized and encoded as WebP.
+https://ethereum.org/assets/
+https://ethereum.org/terms-of-use/
+https://creativecommons.org/licenses/by/4.0/
+
+The monochrome SpaceX X mark identifies the equity referenced by EQSPCX.
+SpaceX artwork derived from the Falcon 1 press kit via Wikimedia Commons,
+which lists the vector as public domain. The mark is scaled uniformly and
+cropped to fit a black tile. SpaceX retains trademark rights.
+https://commons.wikimedia.org/wiki/File:SpaceX-Logo-Xonly.svg
+https://www.spacex.com/trademark
+
+Third-party artwork retains its respective ownership and terms. Its presence
+does not indicate endorsement or affiliation.

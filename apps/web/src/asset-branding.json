@@ -1,0 +1,50 @@
+{
+  "tokens": {
+    "99901:0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65": {
+      "path": "/assets/tokens/usdc.png", "source": "https://www.circle.com/pressroom#brand-kit",
+      "terms": "https://6778953.fs1.hubspotusercontent-na1.net/hubfs/6778953/CircleBrandUsePolicy.pdf",
+      "attribution": "USDC is a mark of Circle Internet Group, Inc. and its affiliates. Descriptive use on a noncommercial read-only interface.",
+      "representation": "USDC on Elysium"
+    },
+    "99901:native": {
+      "path": "/assets/tokens/hype.svg", "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit",
+      "terms": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit/foundation-trademark-guidelines", "attribution": "HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation.",
+      "representation": "HYPE™ · Hyperliquid blob mark"
+    },
+    "99901:0xba876237b0f021a6c6d852d6c26e107997cc5e81": {
+      "path": "/assets/tokens/hype.svg", "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit",
+      "terms": "https://hyperliquid.gitbook.io/hyperliquid-docs/brand-kit/foundation-trademark-guidelines", "attribution": "HYPE and the Hyperliquid blob logo are trademarks of Hyper Foundation.",
+      "representation": "WHYPE · Underlying HYPE™ mark"
+    },
+    "99901:0x248888d396a546a69a188f3deb476964e581e9d0": {
+      "path": "/assets/tokens/khype.webp", "source": "https://kinetiq.xyz/assets/brand/tokens/khype-512.webp", "terms": "https://kinetiq.xyz/brand#token-icons", "attribution": "Kinetiq"
+    },
+    "99901:0xe45a355d9e9cad2ad85f2d03e3ee3102a036acf0": {
+      "path": "/assets/tokens/kntq.webp", "source": "https://kinetiq.xyz/assets/brand/tokens/kntq-512.webp", "terms": "https://kinetiq.xyz/brand#token-icons", "attribution": "Kinetiq"
+    },
+    "99901:0x063f7cc5339f92a5fd7baf3d22233044fda1f327": {"path":"/assets/tokens/montra.png","source":"ipfs://bafkreidrdaii53qskovs36mfh43i3melxfdost75bsdvhl6hnklhterxza","terms":"https://montraxyz.com/docs/build","attribution":"Montra · issuer-published token profile artwork for token identification"},
+    "99901:0xd12609ddb1cd18280c7c14fb2cb5091cfea37f2d": {"path":"/assets/tokens/liquidv.jpg","source":"ipfs://bafkreic7rbq7oidzey7j4syuo5sd56zd3ma4mjopjx7zvqofwi7puqebqe","terms":"https://montraxyz.com/docs/build","attribution":"LiquidV · issuer-published token profile artwork, corroborated by https://liquidv.xyz/favicon.svg"},
+    "99901:0x6d1523348ad84210ee51d08676618ff5dd2b2819": {"path":"/assets/tokens/unseen.webp","source":"ipfs://QmWteNRvhV9NSuPX2vhnURdZBQLDY8K2s99DKRtBLqnaSP","terms":"https://montraxyz.com/docs/build","attribution":"Unseen · issuer-published token profile artwork, corroborated by https://unseen.money/icon.svg"},
+    "99901:0x7a66a75fe41bc26867c17fe1bc7d1c076ebd4ecd": {"path":"/assets/tokens/ueth-eth.webp","source":"https://ethereum.org/assets/","terms":"https://ethereum.org/terms-of-use/","attribution":"Ethereum Foundation · CC BY 4.0 · resized and encoded as WebP","representation":"Unit Ethereum · underlying ETH mark (ethereum.org, CC BY 4.0)"},
+    "99901:0x5ceff5c7316067b81b537a9ae011d6882f0a558a": {"path":null,"source":"https://docs.eqxlabs.io/developers/token-registry.md","terms":"NVIDIA requires permission for public logo use. No applicable grant was verified for a local or remote file.","attribution":"EQX"},
+    "99901:0x8264c91cedfe6cc078116083d5a3e198c16b1898": {
+      "path": "/assets/tokens/eqspcx.svg", "source": "https://commons.wikimedia.org/wiki/File:SpaceX-Logo-Xonly.svg",
+      "terms": "https://www.spacex.com/trademark", "attribution": "SpaceX X mark from the Falcon 1 press kit, via Wikimedia Commons (public-domain vector). Set in monochrome for identification of the reference equity.",
+      "representation": "EQX Tokenized SPCX · SpaceX reference equity"
+    },
+    "99901:0x7559191f12413d122493fe43de6d0b4544c6579f": {"path":null,"source":"https://docs.eqxlabs.io/developers/token-registry.md","terms":"Tesla's gallery grant is limited to news media. Wikimedia flags a copyright claim on the alternate vector. No applicable remote grant was verified.","attribution":"EQX"},
+    "99901:0x547a2a9c5af6e4372ead794e80eaf3f42dbbaaac": {"path":null,"source":"ipfs://bafkreia5ijub5eywsnpugxc3x5qp6jpuyvquy4fim5ptio3qqxvpliqdky","terms":"Metadata identifies the artwork as Kinetiq's mascot. Rights-holder authorization for this third-party asset is unconfirmed.","attribution":"Blob"},
+    "99901:0x49c08c6bb912f512a467a2973fb93cb2c91436de": {"path":null,"source":"https://scan.codex.io/elysium/address/0x49c08c6bb912f512a467a2973fb93cb2c91436de","terms":"Logo associated by the explorer and AscendLaunch. No permitted issuer artwork source was confirmed for this contract.","attribution":"Iceberg"}
+  },
+  "protocols": {
+    "Kinlend": {"path":null,"source":"https://github.com/kinlendfi/kinlend","terms":"No artwork redistribution permission found in the official repository.","attribution":"Kinlend"},
+    "Uniswap V2": {"path":null,"source":"https://about.uniswap.org/","terms":"https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines","attribution":"Uniswap is a trademark of Uniswap Labs."},
+    "Uniswap V3": {"path":null,"source":"https://about.uniswap.org/","terms":"https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines","attribution":"Uniswap is a trademark of Uniswap Labs."},
+    "Uniswap V4": {"path":null,"source":"https://about.uniswap.org/","terms":"https://support.uniswap.org/hc/en-us/articles/30934762216973-Uniswap-Labs-Trademark-Guidelines","attribution":"Uniswap is a trademark of Uniswap Labs."},
+    "Nest": {"path":null,"source":"https://docs.marketlab.sh/providers-execution/nest","terms":"Issuer-approved artwork reuse was not confirmed.","attribution":"Nest"},
+    "RamsesX": {"path":"/assets/protocols/ramses.svg","source":"https://www.ramses.xyz/docs-assets/Ramses_Mediakit.zip","terms":"https://www.ramses.xyz/docs/mediakit","attribution":"Ramses media kit","representation":"Ramses wordmark · Elysium venue","wordmark":true},
+    "Aero": {"path":"/assets/protocols/aero.svg","source":"https://aero.xyz/brand-kit/aero-icon.svg","terms":"https://aero.xyz/brand/","attribution":"Aero brand kit"},
+    "Synthra": {"path":null,"source":"https://docs.synthra.org/docs/contract-addresses#elysium-mainnet-99901","terms":"Artwork reuse rights were not confirmed.","attribution":"Synthra"},
+    "Quotient": {"path":null,"source":"https://quotienthl.com/docs","terms":"Artwork reuse rights were not confirmed.","attribution":"Quotient"}
+  }
+}
