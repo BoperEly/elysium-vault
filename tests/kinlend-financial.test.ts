@@ -1,8 +1,24 @@
 import { expect, test } from 'vitest';
 import { createPublicClient, createTestClient, createWalletClient, erc20Abi, http, parseAbi, parseEther, type Address } from 'viem';
-import { kinlend, prepareKinlend, readKinlendPosition, type KinlendAction } from '../packages/sdk/src/kinlend';
+import { checkKinlendDraft, kinlend, kinlendMarkets, prepareKinlend, readKinlendPosition, type KinlendAction } from '../packages/sdk/src/kinlend';
 
 const url = process.env.KINLEND_FORK_RPC;
+
+test('only the reviewed market may prepare drafts and its position limits fail closed', () => {
+  const position = { availableLiquidity:100n,supplyValue:150n,suppliedShares:150_000_000n,debt:20n,collateral:100n,
+    borrowCapacity:30n,withdrawableCollateral:15n };
+  expect(kinlendMarkets).toHaveLength(12);
+  for (const market of kinlendMarkets.filter(market=>market.id!==kinlend.id)) {
+    expect(()=>checkKinlendDraft(market.id,99901,'supply',1n,position)).toThrow('position reads only');
+  }
+  expect(()=>checkKinlendDraft(kinlend.id,99901,'borrow',30n,position)).toThrow('independent pricing');
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'borrow',30n,position)).not.toThrow();
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'borrow',31n,position)).toThrow('position limit');
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'withdraw',16n,position)).toThrow('position limit');
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'withdraw',15n,{...position,withdrawableCollateral:null})).toThrow('oracle is unavailable');
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'redeem',0n,position)).toThrow('sufficient available liquidity');
+  expect(()=>checkKinlendDraft(kinlend.id,31337,'repay',21n,position)).toThrow();
+});
 
 test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on the disposable fork', async () => {
   if (!url || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)) throw Error('Use a loopback fork RPC.');

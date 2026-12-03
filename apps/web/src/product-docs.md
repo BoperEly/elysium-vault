@@ -89,7 +89,7 @@ To begin:
 4. Review the available asset information and market details.
 5. Read the relevant risks before considering any future transaction.
 
-Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio reads native HYPE, canonical USDC and WHYPE, and your position in Kinlend’s WHYPE/USDC market.
+Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio reads native HYPE, canonical USDC and WHYPE, and positions in the 12 listed Kinlend markets. Switch accounts in your wallet to view a different account, or select **Disconnect** to end the connection.
 
 Wallet connection allows the application to access the public wallet address and supported wallet information. Connecting a wallet does not itself transfer assets.
 
@@ -296,17 +296,7 @@ Users should review the relevant issuer's terms.
 
 ## Portfolio and Activity
 
-Portfolio is designed to provide a consolidated view of supported user positions.
-
-As production financial functionality becomes available, Portfolio may display verified information such as:
-
-- Supported asset balances.
-- Personal vault balances.
-- Strategy positions.
-- Accrued lending interest.
-- Outstanding borrowing balances.
-- Collateral positions.
-- Position risk information.
+Portfolio shows wallet balances and verified on-chain positions for the selected Kinlend market. It shows supplied assets, collateral, outstanding debt, and interest accrued since the last protocol update. The liquidation indication uses the market's oracle and displays the observation time. Personal vault balances and automated strategy execution are unavailable on Mainnet.
 
 Activity is intended to provide a history of supported and confirmed transactions.
 

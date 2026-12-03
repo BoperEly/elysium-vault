@@ -12,6 +12,16 @@ Before any approved update, record the exact source commit, current Pages produc
 
 Market discovery uses the Worker at `apps/api/wrangler.toml` and its `DB` binding. The Worker accepts cross-origin browser reads from `https://elysium-vault-5r9.pages.dev`. Leave `INDEX_FACTORY` and `INDEX_START` unset for the beta. A configured public RPC fallback must match chain ID and tip freshness. Deploy Pages by direct upload using `wrangler pages deploy ./dist --project-name elysium-vault --branch main` from `apps/web`. The GitHub repository and Pages project use separate publication steps.
 
+## Erolend custom domain release
+
+The candidate uses the existing `elysium-vault` Pages project, the existing Worker hostname `elysium-vault-api.boperely-elysium.workers.dev`, and the existing D1 binding. The Worker candidate permits the exact `https://erolend.xyz` and existing Pages origins. The Pages build uses `VITE_PUBLIC_BETA=1` and `VITE_DISCOVERY_API=https://elysium-vault-api.boperely-elysium.workers.dev`, with no mode override. No separate API DNS record or D1 migration is needed.
+
+On December 3, 2026, public DNS returned NXDOMAIN for the apex and the registry RDAP returned HTTP 404. Cloudflare listed no matching zone and the project listed only its Pages hostname. The owner must secure or verify control of the domain, delegate the assigned Cloudflare nameservers and authorize the release. Attach the apex to Pages using its Custom domains workflow once the zone is active. [Cloudflare custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+
+The authenticated Cloudflare account reported zero subscriptions and the D1 database size was 3,129,344 bytes. Account-wide analytics since 00:00 UTC showed 1,065 Worker requests with zero errors, 4,665 D1 rows read and 2,336 written at the time of review. One scheduled trigger invokes the Worker up to 1,440 times per day, with up to 720 discovery slots before backoff. Refresh usage before release. Free limits include 100,000 Worker requests/day, 5 million D1 rows read/day, 100,000 D1 rows written/day and 500 Pages deployments/month. The candidate has 35 files and its largest file is 427,612 bytes. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [Pages limits](https://developers.cloudflare.com/pages/platform/limits/)
+
+After approval, capture fresh rollback IDs and a Time Travel bookmark, then release the Worker CORS configuration first and check both allowed origins. Upload the approved Pages artifact and confirm HTTPS and discovery before exposing the custom domain. The verified rollback targets at review were Pages `f0323747-206a-40da-80ff-a8e23a73b6c1` and Worker `b95e0440-562d-4864-9ad0-f7300a309a22`. D1 returned a usable-format bookmark. A database restore requires separate approval. [Pages rollback](https://developers.cloudflare.com/pages/configuration/rollbacks/) · [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+
 ## Mainnet and testnet
 
 Live testnet deployment was skipped by the owner. Public testnet receipts and public wallet verification remain a release testing gap. Phase 6 transactions used loopback Anvil and Elysium Mainnet forks. Keep the live Mainnet manifest read-only.

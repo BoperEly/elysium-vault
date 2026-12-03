@@ -1,14 +1,15 @@
-import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, erc20Abi, getAddress, keccak256, maxUint256,
+import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, erc20Abi, getAddress, keccak256, maxUint128,
   parseAbi, parseAbiParameters, type Address, type Hex, type PublicClient } from 'viem';
 import evidence from '../../../deployments/kinlend-evidence.json';
 
-const reviewed = evidence.markets.find(market => market.symbol === 'WHYPE')!;
 const normalize = (value: string) => getAddress(value.toLowerCase());
-export const kinlend = {
-  core: normalize(evidence.core.address), id: reviewed.id as Hex,
-  params: { loanToken: normalize(reviewed.params.loanToken), collateralToken: normalize(reviewed.params.collateralToken),
-    oracle: normalize(reviewed.params.oracle), irm: normalize(reviewed.params.irm), lltv: BigInt(reviewed.params.lltv) },
-};
+const core = normalize(evidence.core.address);
+export const kinlendMarkets = evidence.markets.map(market => ({
+  core, id: market.id as Hex, symbol: market.symbol, oracleHash: market.oracle.hash,
+  params: { loanToken: normalize(market.params.loanToken), collateralToken: normalize(market.params.collateralToken),
+    oracle: normalize(market.params.oracle), irm: normalize(market.params.irm), lltv: BigInt(market.params.lltv) },
+}));
+export const kinlend = knownMarket('0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f');
 const abi = parseAbi([
   'struct Params { address loanToken; address collateralToken; address oracle; address irm; uint256 lltv; }',
   'function accrueInterest(Params)',
@@ -32,7 +33,7 @@ const beaconSlot = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35
 const implementationSlot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const beaconAbi = parseAbi(['function implementation() view returns(address)']);
 const runtime = {
-  core: evidence.core.hash, irm: evidence.core.irm.hash, oracle: reviewed.oracle.hash,
+  core: evidence.core.hash, irm: evidence.core.irm.hash,
   multicall: '0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891',
   loan: '0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694',
   collateral: '0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353',
@@ -70,19 +71,29 @@ async function verifyTokenImplementations(rpc: PublicClient, blockNumber: bigint
   }
 }
 
-export async function readKinlendPosition(rpc: PublicClient, owner: Address, expectedChain: 99901 | 31337) {
+function knownMarket(id: Hex) {
+  const market = kinlendMarkets.find(candidate => candidate.id === id);
+  if (!market) throw Error('Unverified Kinlend market ID.');
+  return market;
+}
+
+export async function readKinlendPosition(rpc: PublicClient, owner: Address, expectedChain: 99901 | 31337, marketId = kinlend.id) {
+  const {params,id,oracleHash} = knownMarket(marketId);
+  if (!oracleHash || params.irm !== normalize(evidence.core.irm.address) || params.loanToken !== kinlend.params.loanToken) {
+    throw Error('The Kinlend market dependencies are unsupported.');
+  }
   const [chain, block] = await Promise.all([rpc.getChainId(), rpc.getBlock({ blockTag: 'latest', includeTransactions: false })]);
   if (chain !== expectedChain || block.number === null || (chain === 99901 && Math.abs(Date.now()/1000 - Number(block.timestamp)) > 120)) {
     throw Error('Kinlend chain or block freshness could not be verified.');
   }
   const at = {blockNumber: block.number};
-  const {params,core,id} = kinlend;
-  const [terms] = await Promise.all([
+  const [terms,collateralDecimals] = await Promise.all([
     rpc.readContract({address:core,abi,functionName:'idToMarketParams',args:[id],...at}),
-    verifyCode(rpc,block.number,[[core,runtime.core],[multicall,runtime.multicall],[params.irm,runtime.irm],[params.oracle,runtime.oracle],
-      [params.loanToken,runtime.loan],[params.collateralToken,runtime.collateral]]),
+    rpc.readContract({address:params.collateralToken,abi:erc20Abi,functionName:'decimals',...at}),
+    verifyCode(rpc,block.number,[[core,runtime.core],[multicall,runtime.multicall],[params.irm,runtime.irm],[params.oracle,oracleHash],
+      [params.loanToken,runtime.loan],...(id===kinlend.id?[[params.collateralToken,runtime.collateral] as const]:[])]),
   ]);
-  if (keccak256(encodeAbiParameters(marketParameters,terms)) !== id) throw Error('Kinlend market identity mismatch.');
+  if (keccak256(encodeAbiParameters(marketParameters,terms)) !== id || collateralDecimals>36) throw Error('Kinlend market identity mismatch.');
 
   const marketCall = {target:core,allowFailure:false,callData:encodeFunctionData({abi,functionName:'market',args:[id]})};
   const calls = [marketCall,
@@ -104,10 +115,13 @@ export async function readKinlendPosition(rpc: PublicClient, owner: Address, exp
   const marketPrice = oracle.success && oracle.returnData.length===66 ? decodeFunctionResult({abi:oracleAbi,functionName:'price',data:oracle.returnData}) : null;
   const collateralValue = marketPrice && marketPrice > 0n ? collateral * marketPrice / oracleScale : null;
   const liquidationDebt = collateralValue === null ? null : collateralValue * params.lltv / wad;
-  return {owner, blockNumber:block.number, observedAt:block.timestamp, supplyValue, suppliedShares, borrowedShares, debt, collateral,
+  const borrowCapacity = liquidationDebt === null ? null : lesser(availableLiquidity,liquidationDebt>debt?liquidationDebt-debt:0n);
+  const minimumCollateral = debt===0n ? 0n : marketPrice && params.lltv>0n ? divUp(divUp(debt*wad,params.lltv)*oracleScale,marketPrice) : null;
+  const withdrawableCollateral = minimumCollateral === null ? null : collateral>minimumCollateral?collateral-minimumCollateral:0n;
+  return {owner, blockNumber:block.number, observedAt:block.timestamp, supplyValue, suppliedShares, borrowedShares, debt, collateral, collateralDecimals,
     availableLiquidity, debtAccrued:debt-debtBefore, supplyAccrued:supplyValue-suppliedShares*(storedSupply+1n)/(storedShares+1_000_000n),
     collateralValue, ltvBps:collateralValue ? divUp(debt*10_000n,collateralValue):null,
-    liquidationDebt, liquidationEligible:liquidationDebt === null ? null : debt>liquidationDebt};
+    liquidationDebt, borrowCapacity, withdrawableCollateral, liquidationEligible:liquidationDebt === null ? null : debt>liquidationDebt};
 }
 
 export const kinlendActions = {
@@ -116,10 +130,12 @@ export const kinlendActions = {
 } as const;
 export type KinlendAction = keyof typeof kinlendActions;
 
-export async function prepareKinlend(rpc: PublicClient, account: Address, chain: 99901 | 31337, action: KinlendAction, amount: bigint) {
-  const position = await readKinlendPosition(rpc,account,chain);
-  const {params,core} = kinlend;
-  if (amount > maxUint256 || (action!=='redeem' && amount<=0n)) throw Error('Enter a valid positive amount.');
+export function checkKinlendDraft(marketId: Hex, chain: 99901 | 31337, action: KinlendAction, amount: bigint,
+  position: Pick<Awaited<ReturnType<typeof readKinlendPosition>>,
+    'availableLiquidity'|'supplyValue'|'suppliedShares'|'debt'|'collateral'|'borrowCapacity'|'withdrawableCollateral'>) {
+  if (knownMarket(marketId).id!==kinlend.id) throw Error('This market is available for position reads only.');
+  if (amount > maxUint128 || (action!=='redeem' && amount<=0n) ||
+    (action==='collateral' && amount+position.collateral>maxUint128)) throw Error('Enter an amount within the market limits.');
   if ((action==='borrow' && amount>position.availableLiquidity) || (action==='redeem' && position.supplyValue>position.availableLiquidity)) {
     throw Error('The market does not have sufficient available liquidity.');
   }
@@ -127,8 +143,18 @@ export async function prepareKinlend(rpc: PublicClient, account: Address, chain:
     (action==='withdraw' && amount>position.collateral)) throw Error('The position has insufficient shares or collateral.');
   if (action==='borrow' || (action==='withdraw'&&position.debt>0n)) {
     if (chain===99901) throw Error('Borrowing and leveraged collateral withdrawal require qualified independent pricing.');
-    if (position.liquidationDebt===null) throw Error('Market oracle is unavailable.');
+    const limit=action==='borrow'?position.borrowCapacity:position.withdrawableCollateral;
+    if (limit===null) throw Error('Market oracle is unavailable.');
+    if (amount>limit) throw Error('The amount exceeds the position limit at the protocol price.');
   }
+}
+
+export async function prepareKinlend(rpc: PublicClient, account: Address, chain: 99901 | 31337, action: KinlendAction,
+  amount: bigint, marketId = kinlend.id) {
+  const {params} = knownMarket(marketId);
+  if (marketId!==kinlend.id) throw Error('This market is available for position reads only.');
+  const position = await readKinlendPosition(rpc,account,chain,marketId);
+  checkKinlendDraft(marketId,chain,action,amount,position);
   await verifyTokenImplementations(rpc,position.blockNumber);
   const next = async (to:Address,data:Hex,label:string,approval?:bigint) => {
     const tx={account,to,data,value:0n};

@@ -3,7 +3,7 @@ import type { VaultAsset } from '@elysium/config';
 import { assetRegistryAbi, personalVaultAbi, vaultFactoryAbi } from './generated/abi';
 
 export { assetRegistryAbi, personalVaultAbi, vaultFactoryAbi };
-export { kinlend, kinlendActions, prepareKinlend, readKinlendPosition, type KinlendAction } from './kinlend';
+export { checkKinlendDraft, kinlend, kinlendActions, kinlendMarkets, prepareKinlend, readKinlendPosition, type KinlendAction } from './kinlend';
 
 export async function readVault(rpc: PublicClient, factory: Address, owner: Address, asset: VaultAsset) {
   const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });

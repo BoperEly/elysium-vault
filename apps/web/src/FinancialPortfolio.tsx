@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { erc20Abi, formatUnits, isAddressEqual, type Address, type Hex, type PublicClient, type WalletClient } from 'viem';
 import { mainnet } from '@elysium/config';
-import { kinlend, kinlendActions, parseAmount, prepareKinlend, readKinlendPosition, type KinlendAction } from '@elysium/sdk';
+import { kinlend, kinlendActions, kinlendMarkets, parseAmount, prepareKinlend, readKinlendPosition, type KinlendAction } from '@elysium/sdk';
 import { Dialog, Empty, Skeleton } from './Ui';
 import { TokenIcon } from './AssetIcons';
 
@@ -12,6 +12,8 @@ const display=(value:bigint|null|undefined,decimals:number,symbol:string)=>value
 
 export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onConnect}:Props) {
   const chain=local?31337:99901;
+  const [marketId,setMarketId]=useState(kinlend.id);
+  const market=kinlendMarkets.find(candidate=>candidate.id===marketId)??kinlend;
   const walletBalances=useQuery({queryKey:['wallet-balances',chain,address],enabled:Boolean(rpc&&address&&correctNetwork),refetchInterval:30_000,
     queryFn:async()=>{
       if (!rpc||!address) throw Error('Wallet unavailable.');
@@ -25,8 +27,8 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
         return rpc.readContract({address:token.address,abi:erc20Abi,functionName:'balanceOf',args:[address],...at});
       })]);
     }});
-  const position=useQuery({queryKey:['kinlend-position',chain,address],enabled:Boolean(rpc&&address&&correctNetwork),refetchInterval:30_000,
-    queryFn:()=>readKinlendPosition(rpc!,address!,chain)});
+  const position=useQuery({queryKey:['kinlend-position',chain,address,market.id],enabled:Boolean(rpc&&address&&correctNetwork),refetchInterval:30_000,
+    queryFn:()=>readKinlendPosition(rpc!,address!,chain,market.id)});
   const [action,setAction]=useState<KinlendAction>('supply');
   const [amount,setAmount]=useState('');
   const [message,setMessage]=useState('');
@@ -42,7 +44,7 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
     working.current=true;
     setBusy(true);
     setMessage('');
-    try { setPreview(await prepareKinlend(rpc,address,chain,action,amountInUnits())); }
+    try { setPreview(await prepareKinlend(rpc,address,chain,action,amountInUnits(),market.id)); }
     catch(error) { setMessage(errorMessage(error)); }
     finally {working.current=false;setBusy(false);}
   }
@@ -94,24 +96,31 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
       {walletBalances.isError&&<button type="button" className="text-button" onClick={()=>void walletBalances.refetch()}>Retry balances</button>}
     </section>
     <section className="section-block">
-      <h2>Kinlend · WHYPE / USDC</h2>
+      <h2>Kinlend · {market.symbol} / USDC</h2>
+      {!local&&<label className="field">Kinlend market <select value={market.id} disabled={busy} onChange={event=>{
+        setMarketId(event.target.value as Hex);
+        setMessage('');
+        setPreview(undefined);
+      }}>
+        {kinlendMarkets.map(item=><option key={item.id} value={item.id}>{item.symbol} / USDC</option>)}
+      </select></label>}
       {position.isPending?<Skeleton label="Reading Kinlend position…"/>:snapshot?<>
         <dl className="detail-grid">
           <dt>Supplied</dt><dd>{display(snapshot.supplyValue,6,'USDC')}</dd>
-          <dt>Collateral</dt><dd>{display(snapshot.collateral,18,'WHYPE')}</dd>
+          <dt>Collateral</dt><dd>{display(snapshot.collateral,snapshot.collateralDecimals,market.symbol)}</dd>
           <dt>Outstanding debt</dt><dd>{display(snapshot.debt,6,'USDC')}</dd>
           <dt>Debt interest since last protocol update</dt><dd>{display(snapshot.debtAccrued,6,'USDC')}</dd>
           <dt>Supply interest since last protocol update</dt><dd>{display(snapshot.supplyAccrued,6,'USDC')}</dd>
           <dt>Market liquidity</dt><dd>{display(snapshot.availableLiquidity,6,'USDC')}</dd>
           <dt>LTV at the protocol price</dt><dd>{snapshot.ltvBps===null?'Unavailable':`${formatUnits(snapshot.ltvBps,2)}%`}</dd>
-          <dt>Market liquidation threshold</dt><dd>{formatUnits(kinlend.params.lltv,16)}%</dd>
+          <dt>Market liquidation threshold</dt><dd>{formatUnits(market.params.lltv,16)}%</dd>
           <dt>Debt limit at that threshold</dt><dd>{display(snapshot.liquidationDebt,6,'USDC')}</dd>
           <dt>Protocol liquidation condition</dt><dd>{snapshot.debt===0n?'No debt':snapshot.liquidationEligible===null?'Unavailable':snapshot.liquidationEligible?'Threshold exceeded':'Threshold within limit'}</dd>
         </dl>
         <p>Kinlend’s market oracle determines that protocol estimate. Independent pricing is unqualified. Observed at {new Date(Number(snapshot.observedAt)*1000).toLocaleString()}.</p>
       </>:<Empty title="Position unavailable" error><button type="button" className="text-button" onClick={()=>void position.refetch()}>Retry position</button></Empty>}
       <p className="notice">{local?'Transactions use disposable local fork assets.':'Mainnet transaction execution requires separate release approval.'}</p>
-      {snapshot&&<form onSubmit={review} className="actions">
+      {snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
         <label className="field">Operation<select value={action} disabled={busy||Boolean(pendingHash)} onChange={event=>{setAction(event.target.value as KinlendAction);setAmount('');setMessage('');}}>
           {Object.entries(kinlendActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select></label>

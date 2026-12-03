@@ -21,6 +21,7 @@ interface Database {
 
 export interface Env extends DiscoveryEnv, RpcEnv {
   BETA_ORIGIN?: string;
+  RELEASE_ORIGIN?: string;
   LOCAL_ORIGINS?: string;
   RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   DB?: Database;
@@ -199,7 +200,8 @@ export async function handle(request: Request, env: Env) {
 export default {
   async fetch(request: Request, env: Env) {
     const origin = request.headers.get('Origin');
-    const allowed = origin !== null && (origin === env.BETA_ORIGIN || env.LOCAL_ORIGINS?.split(',').includes(origin));
+    const allowed = origin !== null && (origin === env.BETA_ORIGIN || origin === env.RELEASE_ORIGIN ||
+      env.LOCAL_ORIGINS?.split(',').includes(origin));
     let response: Response;
     if (origin !== null && !allowed) {
       response = json({ error: 'Origin not allowed' }, 403);

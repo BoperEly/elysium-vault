@@ -209,6 +209,12 @@ test('Mainnet wallet reads real balances and follows account and network changes
       .toBeVisible({timeout:25_000});
   }
   await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
+  const markets=page.getByRole('combobox',{name:'Kinlend market'});
+  await expect(markets.getByRole('option')).toHaveCount(12);
+  await markets.selectOption({label:'MONTRA / USDC'});
+  await expect(page.getByRole('heading',{name:'Kinlend · MONTRA / USDC'})).toBeVisible();
+  await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
+  await expect(page.getByRole('button',{name:'Simulate unsigned operation'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Sign on local fork'})).toHaveCount(0);
   await page.evaluate(address=>window.dispatchEvent(new CustomEvent('browser-test-account',{detail:address})),second);
   await expect(page.getByText(second,{exact:true})).toBeVisible();
