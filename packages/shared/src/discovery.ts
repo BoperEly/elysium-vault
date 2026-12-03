@@ -28,6 +28,8 @@ export interface Opportunity {
   volume: string | null;
   fill: { input: string; output: string; slippageBps: number; gasUnits: string | null } | null;
   sampledSupplyAprBps: number | null;
+  sampledBorrowAprBps?: number | null;
+  marketFeeBps?: number | null;
   accruedInterest: string | null;
   realizedBadDebt: string | null;
   oracleReadable: boolean | null;

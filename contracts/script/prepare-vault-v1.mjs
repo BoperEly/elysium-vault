@@ -55,6 +55,11 @@ const calls = {
   createUsdcVault:{data:encode('createVault',stable.address)},
   createWhypeVault:{data:encode('createVault',wrapped.address)},
 };
+const ownerRecovery = {
+  revokeAllocation:encodeFunctionData({abi:vault.abi,functionName:'revokeAllocation'}),
+  withdrawIdleWrapped:encodeFunctionData({abi:vault.abi,functionName:'withdrawAll',args:[false]}),
+  recoverForcedNative:encodeFunctionData({abi:vault.abi,functionName:'recoverNative'}),
+};
 const loopback = process.env.EROLEND_V1_ANVIL;
 const sample = process.env.EROLEND_REVIEW_REHEARSAL === '1';
 let rehearsal = null;
@@ -107,4 +112,5 @@ console.log(JSON.stringify({
   factoryRuntimeTemplateHash, vaultRuntimeTemplateHash,
   rehearsal, unsigned: { from:deployer, data, value:0, hash:keccak256(data) },
   postDeployment: { destination:'Use the verified factory receipt address',value:0,calls },
+  ownerRecovery: { destination:'Use the verified owner vault address',value:0,calls:ownerRecovery },
 }, (_, value) => typeof value === 'bigint' ? value.toString() : value, 2));

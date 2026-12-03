@@ -119,20 +119,25 @@ export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, pol
   if (venue==='Kinlend') {
     const core=address(kinlend.core.address);
     await verifiedRuntime(core,kinlend.core.hash);
-    const [owner,cash,accruals,liquidations,created] = await Promise.all([
+    const verifiedIrm=address(kinlend.core.irm.address);
+    const [owner,cash,accruals,liquidations,created,modelCode] = await Promise.all([
       rpc.readContract({...args,address:core,functionName:'owner'}),
       rpc.readContract({...args,address:usdc,functionName:'balanceOf',args:[core]}),
       optional(()=>rpc.getLogs({...range,address:core,event:accrualEvent,strict:true})),
       optional(()=>rpc.getLogs({...range,address:core,event:liquidationEvent,strict:true})),
       optional(()=>rpc.getLogs({...range,address:core,event:createdEvent,strict:true})),
+      optional(()=>getCode(verifiedIrm)),
     ]);
+    const modelVerified=Boolean(modelCode&&keccak256(modelCode)===kinlend.core.irm.hash);
     // Batch the pinned markets. Newly observed IDs enter a research queue without trusting their oracles.
     const known=kinlend.markets.filter(x=>x.canonicalUSDC);
     const common=known.map(m=>({address:core,abi,functionName:'market' as const,args:[hash(m.id)] as const}));
     const states=await rpc.multicall({contracts:common,multicallAddress,blockNumber});
+    const hasRate=(market:typeof known[number],state:NonNullable<typeof states[number]['result']>)=>
+      modelVerified&&state[0]>0n&&address(market.params.irm)===verifiedIrm;
     const rates=await rpc.multicall({multicallAddress,blockNumber,contracts:known.flatMap((m,i)=>{
       const state=states[i]?.result;
-      if (!state || state[0]===0n || address(m.params.irm)===zeroAddress) return [];
+      if (!state || !hasRate(m,state)) return [];
       return [{address:address(m.params.irm),abi,functionName:'borrowRateView' as const,args:[{
         loanToken:address(m.params.loanToken),collateralToken:address(m.params.collateralToken),oracle:address(m.params.oracle),irm:address(m.params.irm),lltv:BigInt(m.params.lltv),
       },{totalSupplyAssets:state[0],totalSupplyShares:state[1],totalBorrowAssets:state[2],totalBorrowShares:state[3],lastUpdate:state[4],fee:state[5]}] as const}];
@@ -145,14 +150,17 @@ export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, pol
       if (!state) return {...item,unavailableReason:'Market call failed.'};
       const [supplied,,borrowed,,,fee]=state;
       const cashBound=min(cash,supplied>borrowed?supplied-borrowed:0n);
-      const rate=supplied>0n && address(m.params.irm)!==zeroAddress ? rates[rateIndex++]?.result : null;
+      const rate=hasRate(m,state) ? rates[rateIndex++]?.result : null;
       const marketPrice=oracles[i]?.result;
       const wad=10n**18n;
-      const apr=rate!==undefined && rate!==null ? rate*31536000n*borrowed*(wad-fee)*10000n/(supplied*wad*wad) : null;
+      const apr=rate!=null&&fee<=wad ? rate*31536000n*borrowed*(wad-fee)*10000n/(supplied*wad*wad) : null;
+      const borrowApr=rate!=null ? rate*31536000n*10000n/wad : null;
       return {...item,supplied:amount(supplied),borrowed:amount(borrowed),withdrawable:amount(cashBound),
         utilizationBps:supplied>0n?Number(borrowed*10000n/supplied):null,
         oracleReadable:marketPrice!==undefined && marketPrice>0n,marketOraclePrice:marketPrice?amount(marketPrice):null,
         sampledSupplyAprBps:apr!==null && apr<=BigInt(Number.MAX_SAFE_INTEGER)?Number(apr):null,
+        sampledBorrowAprBps:borrowApr!==null&&borrowApr<=BigInt(Number.MAX_SAFE_INTEGER)?Number(borrowApr):null,
+        marketFeeBps:fee<=wad?Number(fee*10000n/wad):null,
         accruedInterest:accruals===null?null:amount(accruals.filter(log=>log.args.id===m.id).reduce((s,l)=>s+l.args.interest,0n)),
         realizedBadDebt:liquidations===null?null:amount(liquidations.filter(log=>log.args.id===m.id).reduce((s,l)=>s+l.args.badDebtAssets,0n)),
       };

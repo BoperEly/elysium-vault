@@ -35,7 +35,7 @@ test('workspace navigation and live market controls work with keyboard and point
   await sort.click();
   await expect(table.locator('th[aria-sort=ascending]')).toContainText('Market liquidity');
   await page.getByText('Screening filters',{exact:true}).click();
-  const statuses = page.getByRole('combobox',{name:'Eligibility filter'});
+  const statuses = page.getByRole('combobox',{name:'Market status filter'});
   const firstStatus=(await table.locator('tbody .status').first().innerText()).trim();
   await statuses.selectOption({label:firstStatus});
   await expect(table.locator('tbody tr').first()).toBeVisible();
@@ -288,10 +288,10 @@ test('Mainnet wallet reads real balances and follows account and network changes
       .toBeVisible({timeout:25_000});
   }
   await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
-  const markets=page.getByRole('combobox',{name:'Kinlend market'});
+  const markets=page.getByRole('combobox',{name:'Lending market'});
   await expect(markets.getByRole('option')).toHaveCount(12);
   await markets.selectOption({label:'MONTRA / USDC'});
-  await expect(page.getByRole('heading',{name:'Kinlend · MONTRA / USDC'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'MONTRA / USDC position'})).toBeVisible();
   await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
   await expect(page.getByRole('button',{name:'Simulate unsigned operation'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Sign on local fork'})).toHaveCount(0);

@@ -18,6 +18,9 @@ test('only the reviewed market may prepare drafts and its position limits fail c
   expect(()=>checkKinlendDraft(kinlend.id,31337,'withdraw',15n,{...position,withdrawableCollateral:null})).toThrow('oracle is unavailable');
   expect(()=>checkKinlendDraft(kinlend.id,31337,'redeem',0n,position)).toThrow('sufficient available liquidity');
   expect(()=>checkKinlendDraft(kinlend.id,31337,'repay',21n,position)).toThrow();
+  expect(()=>checkKinlendDraft(kinlend.id,99901,'repayAll',0n,{...position,borrowCapacity:null})).not.toThrow();
+  expect(()=>checkKinlendDraft(kinlend.id,99901,'redeemPartial',101n,position)).toThrow('sufficient available liquidity');
+  expect(()=>checkKinlendDraft(kinlend.id,99901,'redeemPartial',100n,position)).not.toThrow();
 });
 
 test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on the disposable fork', async () => {
@@ -33,7 +36,7 @@ test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on th
   const {loanToken,collateralToken} = kinlend.params;
   const snapshot = await anvil.snapshot();
   try {
-    await anvil.setBalance({address:owner,value:parseEther('1')});
+    await anvil.setBalance({address:owner,value:parseEther('100')});
     const held = (token:Address) => rpc.readContract({address:token,abi:erc20Abi,functionName:'balanceOf',args:[owner]});
     const position = () => readKinlendPosition(rpc,owner,31337);
     const wrapped = await wallet.writeContract({
@@ -46,7 +49,7 @@ test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on th
       for (let i=0;i<3;i++) {
         const draft = await prepareKinlend(rpc,owner,31337,action,amount);
         expect(draft.account).toBe(owner);
-        if (draft.approval!==undefined) expect([0n,amount]).toContain(draft.approval);
+        if (draft.approval!==undefined) expect([0n,draft.settlementAmount]).toContain(draft.approval);
         const hash = await wallet.sendTransaction({account:owner,chain:null,to:draft.to,data:draft.data,
           gas:draft.gas*12n/10n,value:draft.value});
         const receipt = await rpc.waitForTransactionReceipt({hash});
@@ -66,6 +69,8 @@ test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on th
     expect(borrowed.liquidationEligible).toBe(false);
     await run('supply',100_000n);
     expect((await position()).suppliedShares).toBeGreaterThan(0n);
+    await run('redeemPartial',50_000n);
+    expect((await position()).supplyValue).toBeLessThan(100_000n);
     await run('redeem',0n);
     expect((await position()).suppliedShares).toBe(0n);
     await run('repay',500_000n);
@@ -73,6 +78,20 @@ test.skipIf(!url)('Kinlend unsigned drafts settle through the user account on th
     await run('withdraw',parseEther('0.01'));
     expect((await position()).collateral).toBe(parseEther('0.19'));
     expect(await held(collateralToken)).toBe(balancesBefore[1]-parseEther('0.19'));
+    const router='0x2d01411773c8C24805306E89A41F7855C3c4Fe65';
+    const amountIn=parseEther('0.01');
+    const approval=await wallet.writeContract({address:collateralToken,abi:erc20Abi,
+      functionName:'approve',args:[router,amountIn],account:owner,chain:null});
+    expect((await rpc.waitForTransactionReceipt({hash:approval})).status).toBe('success');
+    const swap=await wallet.writeContract({address:router,account:owner,chain:null,abi:parseAbi([
+      'function exactInputSingle((address tokenIn,address tokenOut,uint24 fee,address recipient,uint256 amountIn,uint256 amountOutMinimum,uint160 sqrtPriceLimitX96)) payable returns(uint256)',
+    ]),functionName:'exactInputSingle',args:[{tokenIn:collateralToken,tokenOut:loanToken,fee:500,recipient:owner,
+      amountIn,amountOutMinimum:1n,sqrtPriceLimitX96:0n}]});
+    expect((await rpc.waitForTransactionReceipt({hash:swap})).status).toBe('success');
+    await run('repayAll',0n);
+    expect((await position()).borrowedShares).toBe(0n);
+    await run('withdraw',parseEther('0.19'));
+    expect((await position()).collateral).toBe(0n);
   } finally {
     await anvil.revert({id:snapshot});
   }

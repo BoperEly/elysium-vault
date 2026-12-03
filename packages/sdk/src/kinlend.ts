@@ -125,22 +125,29 @@ export async function readKinlendPosition(rpc: PublicClient, owner: Address, exp
 }
 
 export const kinlendActions = {
-  supply: 'Supply USDC', redeem: 'Redeem all supplied USDC', collateral: 'Supply WHYPE collateral',
-  borrow: 'Borrow USDC', repay: 'Repay USDC', withdraw: 'Withdraw WHYPE collateral',
+  supply: 'Supply USDC', redeemPartial: 'Withdraw supplied USDC', redeem: 'Withdraw all supplied USDC',
+  collateral: 'Add WHYPE collateral', borrow: 'Borrow USDC', repay: 'Repay part of USDC debt',
+  repayAll: 'Repay all USDC debt', withdraw: 'Withdraw WHYPE collateral',
 } as const;
 export type KinlendAction = keyof typeof kinlendActions;
+
+export const kinlendUsesFullPosition = (action: KinlendAction) => action === 'redeem' || action === 'repayAll';
 
 export function checkKinlendDraft(marketId: Hex, chain: 99901 | 31337, action: KinlendAction, amount: bigint,
   position: Pick<Awaited<ReturnType<typeof readKinlendPosition>>,
     'availableLiquidity'|'supplyValue'|'suppliedShares'|'debt'|'collateral'|'borrowCapacity'|'withdrawableCollateral'>) {
   if (knownMarket(marketId).id!==kinlend.id) throw Error('This market is available for position reads only.');
-  if (amount > maxUint128 || (action!=='redeem' && amount<=0n) ||
+  if (amount > maxUint128 || (kinlendUsesFullPosition(action) ? amount!==0n : amount<=0n) ||
     (action==='collateral' && amount+position.collateral>maxUint128)) throw Error('Enter an amount within the market limits.');
-  if ((action==='borrow' && amount>position.availableLiquidity) || (action==='redeem' && position.supplyValue>position.availableLiquidity)) {
+  if (((action==='borrow'||action==='redeemPartial') && amount>position.availableLiquidity) ||
+    (action==='redeem' && position.supplyValue>position.availableLiquidity)) {
     throw Error('The market does not have sufficient available liquidity.');
   }
-  if ((action==='redeem' && position.suppliedShares===0n) || (action==='repay' && amount>position.debt) ||
-    (action==='withdraw' && amount>position.collateral)) throw Error('The position has insufficient shares or collateral.');
+  if ((action==='repayAll' && position.debt===0n) || (action==='repay' && amount>=position.debt)) {
+    throw Error(position.debt===0n?'There is no debt to repay.':'Use full repayment to clear the debt.');
+  }
+  if ((action==='redeem' && position.suppliedShares===0n) || (action==='redeemPartial' && amount>position.supplyValue) ||
+    (action==='withdraw' && amount>position.collateral)) throw Error('The position has insufficient supplied assets or collateral.');
   if (action==='borrow' || (action==='withdraw'&&position.debt>0n)) {
     if (chain===99901) throw Error('Borrowing and leveraged collateral withdrawal require qualified independent pricing.');
     const limit=action==='borrow'?position.borrowCapacity:position.withdrawableCollateral;
@@ -156,14 +163,16 @@ export async function prepareKinlend(rpc: PublicClient, account: Address, chain:
   const position = await readKinlendPosition(rpc,account,chain,marketId);
   checkKinlendDraft(marketId,chain,action,amount,position);
   await verifyTokenImplementations(rpc,position.blockNumber);
+  const settlementAmount = action==='repayAll' ? position.debt : action==='redeem' ? position.supplyValue : amount;
   const next = async (to:Address,data:Hex,label:string,approval?:bigint) => {
     const tx={account,to,data,value:0n};
+    await rpc.call(tx);
     const gas=await rpc.estimateGas(tx);
-    return {...tx, gas, label, approval};
+    return {...tx, gas, label, approval, settlementAmount};
   };
-  if (action==='supply' || action==='repay' || action==='collateral') {
+  if (action==='supply' || action==='repay' || action==='repayAll' || action==='collateral') {
     const token = action==='collateral' ? params.collateralToken : params.loanToken;
-    const required = amount;
+    const required = settlementAmount;
     const at={address:token,abi:erc20Abi,blockNumber:position.blockNumber};
     const [allowance,balance]=await Promise.all([
       rpc.readContract({...at,functionName:'allowance',args:[account,core]}), rpc.readContract({...at,functionName:'balanceOf',args:[account]}),
@@ -176,10 +185,12 @@ export async function prepareKinlend(rpc: PublicClient, account: Address, chain:
   }
   const data={
     supply:()=>encodeFunctionData({abi,functionName:'supply',args:[params,amount,0n,account,'0x']}),
+    redeemPartial:()=>encodeFunctionData({abi,functionName:'withdraw',args:[params,amount,0n,account,account]}),
     redeem:()=>encodeFunctionData({abi,functionName:'withdraw',args:[params,0n,position.suppliedShares,account,account]}),
     collateral:()=>encodeFunctionData({abi,functionName:'supplyCollateral',args:[params,amount,account,'0x']}),
     borrow:()=>encodeFunctionData({abi,functionName:'borrow',args:[params,amount,0n,account,account]}),
     repay:()=>encodeFunctionData({abi,functionName:'repay',args:[params,amount,0n,account,'0x']}),
+    repayAll:()=>encodeFunctionData({abi,functionName:'repay',args:[params,0n,position.borrowedShares,account,'0x']}),
     withdraw:()=>encodeFunctionData({abi,functionName:'withdrawCollateral',args:[params,amount,account,account]}),
   }[action]();
   return next(core,data,kinlendActions[action]);
