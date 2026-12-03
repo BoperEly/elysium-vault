@@ -105,7 +105,7 @@ test('vault product pages are separate from all live market pairs', async ({page
   await expect(table.getByRole('button',{name:'MONTRA/WHYPE · RamsesX'}).locator('.pair-token img')).toHaveCount(2);
   const stock=table.getByRole('button',{name:'EQNVDA/USDC · Kinlend'});
   await expect(stock.locator('.pair-token').first().locator('span[title]')).toHaveText('EQNVDA');
-  await expect(stock.locator('.pair-token').first().locator('img,svg')).toHaveCount(0);
+  await expect(stock.locator('.pair-token').first().locator('img')).toHaveAttribute('src','https://kinlend.org/tokens/eqnvda.png');
   await expect(table.getByRole('button',{name:'WHYPE/USDC · Kinlend'}).locator('.pair-token img')).toHaveCount(2);
   await expect(table.locator('.venue-icon')).toHaveCount(0);
   await page.getByText('Monitored protocols',{exact:false}).click();

@@ -10,6 +10,14 @@ const chain=99901;
 const nativeAddress='0x0000000000000000000000000000000000000000';
 const tokenKey=(chainId:number,address:string|null)=>chainId+':'+(address?.toLowerCase()??'native');
 const icons=new Map<string,BrandAsset>(Object.entries(branding.tokens));
+// Owner review on loopback only. Public-use rights for these four images remain unresolved.
+const previewArtwork:Partial<Record<string,string>>=import.meta.env.DEV && typeof window !== 'undefined' &&
+  ['127.0.0.1','localhost','[::1]'].includes(window.location.hostname) ? {
+    '99901:0x5ceff5c7316067b81b537a9ae011d6882f0a558a':'https://kinlend.org/tokens/eqnvda.png',
+    '99901:0x7559191f12413d122493fe43de6d0b4544c6579f':'https://kinlend.org/tokens/eqtsla.png',
+    '99901:0x547a2a9c5af6e4372ead794e80eaf3f42dbbaaac':'https://kinlend.org/tokens/blob.png',
+    '99901:0x49c08c6bb912f512a467a2973fb93cb2c91436de':'https://cdn.dexscreener.com/cms/images/QV1zygmmtn8pZkCQ?width=800&height=800&quality=95&format=auto',
+  } : {};
 const venues=new Map<string,BrandAsset>(Object.entries(branding.protocols));
 const marketAssets=new Map(Object.entries(evidence.markets));
 const poolAssets=new Map(Object.entries(evidence.pools));
@@ -33,12 +41,13 @@ export function marketAssetsFor(row:Pick<Opportunity,'id'|'chainId'|'contract'|'
   return pair.length===2 && pair.every(token=>token!==undefined)?pair:[];
 }
 
-function Mark({logo,name,className,size=24,venueFallback=false}:{
-  logo?:BrandAsset|null;name:string;className:string;size?:number;venueFallback?:boolean;
+function Mark({logo,previewPath,name,className,size=24,venueFallback=false}:{
+  logo?:BrandAsset|null;previewPath?:string;name:string;className:string;size?:number;venueFallback?:boolean;
 }) {
   const [failed,setFailed]=useState(false);
-  if (logo?.path && !failed) return <img className={className} src={logo.path} alt="" width={size} height={size}
-    title={logo.representation??name} decoding="async" onError={()=>setFailed(true)}/>;
+  const path=logo?.path??previewPath;
+  if (path && !failed) return <img className={className} src={path} alt="" width={size} height={size}
+    title={logo?.representation??name} decoding="async" referrerPolicy={previewPath?'no-referrer':undefined} onError={()=>setFailed(true)}/>;
   if (!venueFallback) return null;
   const label='Logo unavailable for '+name;
   return <span className={className+' icon-unavailable'} role="img" aria-label={label} title={label}><ImageOff aria-hidden="true"/></span>;
@@ -46,9 +55,11 @@ function Mark({logo,name,className,size=24,venueFallback=false}:{
 
 export function TokenIcon({chainId,address}:{chainId:number;address:string|null}) {
   const token=tokenMetadata(chainId,address);
-  if (!token?.logo?.path) return null;
+  const key=tokenKey(chainId,address);
+  const previewPath=previewArtwork[key];
+  if (!token || (!token.logo?.path && !previewPath)) return null;
   const circleMinimum=token.symbol==='USDC';
-  return <Mark key={tokenKey(chainId,address)} logo={token.logo} name={token.name}
+  return <Mark key={key} logo={token.logo} previewPath={previewPath} name={token.name}
     className={'asset-icon'+(circleMinimum?' usdc':'')} size={circleMinimum?32:28}/>;
 }
 

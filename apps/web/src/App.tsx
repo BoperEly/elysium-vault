@@ -502,7 +502,7 @@ export function App() {
     </section>;
   } else if (route==='docs') {
     body=<section className="prose">
-      <h2>Market observations</h2><p>Open a market to see its source, block and capture time. Liquidity and indicative APR describe the external market. Net APY and realized earnings require activity in an Elysium Vault.</p>
+      <h2>Market observations</h2><p>Open a market to see its source and when it was observed. Liquidity and indicative APR describe the external market. Net APY and realized earnings require activity in an Elysium Vault.</p>
       <h2>Vault custody</h2><p>{betaMode?'Mainnet access is read-only. Vault creation, funding, and signing are unavailable.':
         testnetMode?'Use a dedicated wallet on chain 99801. Creation requires an approved deployment.':
         'Use a dedicated development wallet on chain 31337. Run the repository setup to access a local vault.'}</p>

@@ -1,5 +1,15 @@
 # Elysium Vault tasks
 
+## Final release preparation
+
+- [x] Verify the approved local frontend against `main` and the divergent GitHub redesign branch. Preserve local artwork preview and read-only public bundle boundaries.
+- [x] Revalidate Kinlend identities and live observation evidence, complete pinned fork tests, and prepare a separate fee-free successor design.
+- [x] Include protocol and operating costs in dry-run qualification and isolate simulation results by transport.
+- [x] Patch the transitive `ws` and development-only `esbuild` advisories and triage the reachable Git history scan.
+- [x] Refresh unsigned local gas estimates for the permanently locked artifacts. Record the release gates, internal audit package and draft user disclosures in the local release commit.
+- [ ] Obtain owner approval on the precise frontend branch, the four public artwork omissions or licenses, and draft legal and reporting contacts. Review account usage and recovery in Cloudflare.
+- [ ] Qualify independent pricing, stressed executable liquidity and positive all-in economics. Build and independently review a separate successor before requesting deployment or enabling Mainnet use.
+
 - [x] Initialize the pnpm workspace and Foundry layout.
 - [x] Record verified network, ecosystem and Quiver reference research.
 - [x] Implement isolated personal vaults, owner withdrawals and opt-in fee accounting.
