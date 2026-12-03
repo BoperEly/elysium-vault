@@ -44,9 +44,12 @@ contract ErolendVaultFactoryV1 is IVaultControlsV1 {
     mapping(address adapter => uint256) public strategyExposure;
 
     constructor(address governance_, address guardian_, address reviewer_, bytes32 review_) {
-        if ((block.chainid != 99901 && block.chainid != 31337) || governance_ == address(0) || guardian_ == address(0) ||
-            reviewer_ == address(0) || governance_ == guardian_ || governance_ == reviewer_ || guardian_ == reviewer_ ||
-            stablecoin.code.length == 0 || wrappedNative.code.length == 0 || review_ == bytes32(0)) revert InvalidConfig();
+        if (
+            (block.chainid != 99901 && block.chainid != 31337) || governance_ == address(0) || guardian_ == address(0)
+                || reviewer_ == address(0) || governance_ == guardian_ || governance_ == reviewer_
+                || guardian_ == reviewer_ || stablecoin.code.length == 0 || wrappedNative.code.length == 0
+                || review_ == bytes32(0)
+        ) revert InvalidConfig();
         governance = governance_;
         guardian = guardian_;
         reviewer = reviewer_;
@@ -66,8 +69,10 @@ contract ErolendVaultFactoryV1 is IVaultControlsV1 {
     }
 
     function activate(bytes32 review) external {
-        if (msg.sender != governance || activationTime == 0 || block.timestamp < activationTime ||
-            review != releaseCommitment) revert Forbidden();
+        if (
+            msg.sender != governance || activationTime == 0 || block.timestamp < activationTime
+                || review != releaseCommitment
+        ) revert Forbidden();
         depositsOpen = true;
         activationTime = 0;
         emit EntryChanged(true);
@@ -100,21 +105,44 @@ contract ErolendVaultFactoryV1 is IVaultControlsV1 {
         outstandingPrincipal[asset] -= amount;
     }
 
-    function proposeStrategy(address adapter, address asset, address verifier, uint128 cap, uint64 expires, bytes32 review) external {
+    function proposeStrategy(
+        address adapter,
+        address asset,
+        address verifier,
+        uint128 cap,
+        uint64 expires,
+        bytes32 review
+    ) external {
         if (msg.sender != governance) revert Forbidden();
-        if (vaultCap(asset) == 0 || adapter.code.length == 0 || verifier.code.length == 0 || cap == 0 || cap > vaultCap(asset) ||
-            expires <= block.timestamp + REVIEW_DELAY || expires > block.timestamp + 30 days || review == bytes32(0) ||
-            strategies[adapter].asset != address(0) || IStrategyAdapter(adapter).asset() != asset) revert InvalidConfig();
-        strategies[adapter] = Strategy(asset, verifier, adapter.codehash, verifier.codehash, review, cap,
-            uint64(block.timestamp + REVIEW_DELAY), expires, false, false);
+        if (
+            vaultCap(asset) == 0 || adapter.code.length == 0 || verifier.code.length == 0 || cap == 0
+                || cap > vaultCap(asset) || expires <= block.timestamp + REVIEW_DELAY
+                || expires > block.timestamp + 30 days || review == bytes32(0)
+                || strategies[adapter].asset != address(0) || IStrategyAdapter(adapter).asset() != asset
+        ) revert InvalidConfig();
+        strategies[adapter] = Strategy(
+            asset,
+            verifier,
+            adapter.codehash,
+            verifier.codehash,
+            review,
+            cap,
+            uint64(block.timestamp + REVIEW_DELAY),
+            expires,
+            false,
+            false
+        );
         emit StrategyProposed(adapter, asset, review);
     }
 
     function admitStrategy(address adapter, bytes32 review) external {
         Strategy storage strategy = strategies[adapter];
-        if (msg.sender != reviewer || strategy.asset == address(0) || strategy.revoked || strategy.admitted ||
-            block.timestamp < strategy.reviewAfter || block.timestamp >= strategy.expires || review != strategy.review ||
-            adapter.codehash != strategy.adapterHash || strategy.verifier.codehash != strategy.verifierHash) revert Forbidden();
+        if (
+            msg.sender != reviewer || strategy.asset == address(0) || strategy.revoked || strategy.admitted
+                || block.timestamp < strategy.reviewAfter || block.timestamp >= strategy.expires
+                || review != strategy.review || adapter.codehash != strategy.adapterHash
+                || strategy.verifier.codehash != strategy.verifierHash
+        ) revert Forbidden();
         strategy.admitted = true;
         emit StrategyAdmission(adapter, true);
     }
@@ -134,9 +162,11 @@ contract ErolendVaultFactoryV1 is IVaultControlsV1 {
     function reserveStrategy(address owner, address asset, address adapter, uint256 amount) external {
         _onlyVault(owner, asset);
         Strategy storage strategy = strategies[adapter];
-        if (!depositsOpen || !matches(adapter, asset) || strategy.revoked || block.timestamp >= strategy.expires ||
-            strategy.verifier.codehash != strategy.verifierHash ||
-            !IStrategyQualificationV1(strategy.verifier).qualified(asset, adapter, amount)) revert Forbidden();
+        if (
+            !depositsOpen || !matches(adapter, asset) || strategy.revoked || block.timestamp >= strategy.expires
+                || strategy.verifier.codehash != strategy.verifierHash
+                || !IStrategyQualificationV1(strategy.verifier).qualified(asset, adapter, amount)
+        ) revert Forbidden();
         uint256 exposure = strategyExposure[adapter] + amount;
         if (exposure > strategy.cap) revert CapExceeded();
         strategyExposure[adapter] = exposure;

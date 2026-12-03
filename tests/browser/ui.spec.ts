@@ -20,7 +20,7 @@ test('landing, dashboard and strategy states navigate on narrow screens', async 
   await page.setViewportSize({ width: 390, height: 842 });
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Your capital. Your possibilities.'})).toBeVisible();
-  await page.getByRole('link', { name: 'Open app' }).click();
+  await page.getByRole('link', { name: 'Launch app' }).click();
   await expect(page.getByRole('heading', { name: 'Earn', level:1 })).toBeVisible();
   await expect(page.getByRole('region',{name:'Planned Mainnet vaults'})).toBeVisible();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();

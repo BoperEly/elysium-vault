@@ -16,8 +16,14 @@ interface V1Vm {
 
 contract ReviewFixtureV1 {
     bool private open = true;
-    function setOpen(bool value) external { open = value; }
-    function qualified(address, address, uint256) external view returns (bool) { return open; }
+
+    function setOpen(bool value) external {
+        open = value;
+    }
+
+    function qualified(address, address, uint256) external view returns (bool) {
+        return open;
+    }
 }
 
 contract ErolendVaultV1ForkTest {
@@ -81,7 +87,9 @@ contract ErolendVaultV1ForkTest {
         address usdc = factory.stablecoin();
         KinlendAdapter adapter = new KinlendAdapter();
         ReviewFixtureV1 verifier = new ReviewFixtureV1();
-        factory.proposeStrategy(address(adapter), usdc, address(verifier), 20e6, uint64(block.timestamp + 6 days), review);
+        factory.proposeStrategy(
+            address(adapter), usdc, address(verifier), 20e6, uint64(block.timestamp + 6 days), review
+        );
         vm.expectRevert(ErolendVaultFactoryV1.Forbidden.selector);
         vm.prank(reviewer);
         factory.admitStrategy(address(adapter), review);
@@ -93,7 +101,9 @@ contract ErolendVaultV1ForkTest {
         require(ForkERC20(usdc).approve(address(vault), obtained));
         vault.deposit(obtained);
         uint256 amount = obtained / 10;
-        vault.authorizeAllocation(ErolendVaultV1.Grant(executor, address(adapter), amount, 1, uint64(block.timestamp + 60)));
+        vault.authorizeAllocation(
+            ErolendVaultV1.Grant(executor, address(adapter), amount, 1, uint64(block.timestamp + 60))
+        );
         vm.expectRevert(ErolendVaultV1.Forbidden.selector);
         vm.prank(executor);
         vault.allocate(address(adapter), amount + 1, 1, block.timestamp);
@@ -126,8 +136,9 @@ contract ErolendVaultV1ForkTest {
         ForkWrapped(whype).deposit{value: 0.2 ether}();
         address router = 0x2d01411773c8C24805306E89A41F7855C3c4Fe65;
         require(ForkERC20(whype).approve(router, 0.2 ether));
-        return ForkV3Router(router).exactInputSingle(
-            ForkV3Router.ExactInputSingleParams(whype, usdc, 500, address(this), 0.2 ether, 1_000_000, 0)
-        );
+        return ForkV3Router(router)
+            .exactInputSingle(
+                ForkV3Router.ExactInputSingleParams(whype, usdc, 500, address(this), 0.2 ether, 1_000_000, 0)
+            );
     }
 }

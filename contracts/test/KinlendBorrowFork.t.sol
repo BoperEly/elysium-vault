@@ -18,18 +18,29 @@ interface BorrowVm {
 
 interface IKinlendBorrow is IKinlendBlue {
     function supply(MarketParams calldata params, uint256 assets, uint256 shares, address onBehalf, bytes calldata data)
-        external returns (uint256, uint256);
+        external
+        returns (uint256, uint256);
     function withdraw(MarketParams calldata params, uint256 assets, uint256 shares, address onBehalf, address receiver)
-        external returns (uint256, uint256);
-    function supplyCollateral(MarketParams calldata params, uint256 assets, address onBehalf, bytes calldata data) external;
+        external
+        returns (uint256, uint256);
+    function supplyCollateral(MarketParams calldata params, uint256 assets, address onBehalf, bytes calldata data)
+        external;
     function borrow(MarketParams calldata params, uint256 assets, uint256 shares, address onBehalf, address receiver)
-        external returns (uint256, uint256);
+        external
+        returns (uint256, uint256);
     function repay(MarketParams calldata params, uint256 assets, uint256 shares, address onBehalf, bytes calldata data)
-        external returns (uint256, uint256);
-    function withdrawCollateral(MarketParams calldata params, uint256 assets, address onBehalf, address receiver) external;
+        external
+        returns (uint256, uint256);
+    function withdrawCollateral(MarketParams calldata params, uint256 assets, address onBehalf, address receiver)
+        external;
     function position(bytes32 id, address account) external view returns (uint256, uint128, uint128);
-    function liquidate(MarketParams calldata params, address borrower, uint256 seizedAssets, uint256 repaidShares, bytes calldata data)
-        external returns (uint256, uint256);
+    function liquidate(
+        MarketParams calldata params,
+        address borrower,
+        uint256 seizedAssets,
+        uint256 repaidShares,
+        bytes calldata data
+    ) external returns (uint256, uint256);
 }
 
 interface IDecimals {
@@ -54,9 +65,8 @@ contract KinlendBorrowForkTest {
         vm.deal(address(this), 1 ether);
         ForkWrapped(whype).deposit{value: 0.3 ether}();
         require(ForkERC20(whype).approve(router, 0.1 ether));
-        ForkV3Router(router).exactInputSingle(
-            ForkV3Router.ExactInputSingleParams(whype, usdc, 500, address(this), 0.1 ether, 1e6, 0)
-        );
+        ForkV3Router(router)
+            .exactInputSingle(ForkV3Router.ExactInputSingleParams(whype, usdc, 500, address(this), 0.1 ether, 1e6, 0));
 
         _supplyAndRedeem(params);
 

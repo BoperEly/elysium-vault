@@ -68,7 +68,8 @@ contract ErolendVaultV1 is ReentrancyGuard {
         uint256 beforeBalance = _reserveDeposit(amount);
         uint256 ownerBefore = asset.balanceOf(owner);
         asset.safeTransferFrom(owner, address(this), amount);
-        if (asset.balanceOf(address(this)) != beforeBalance + amount || asset.balanceOf(owner) + amount != ownerBefore) {
+        if (asset.balanceOf(address(this)) != beforeBalance + amount || asset.balanceOf(owner) + amount != ownerBefore)
+        {
             revert InvalidSettlement();
         }
         emit Deposited(amount);
@@ -98,8 +99,10 @@ contract ErolendVaultV1 is ReentrancyGuard {
     }
 
     function authorizeAllocation(Grant calldata grant) external onlyOwner nonReentrant {
-        if (grant.executor == address(0) || grant.amount == 0 || grant.minimumUnits == 0 ||
-            !controls.matches(grant.adapter,address(asset))) revert Forbidden();
+        if (
+            grant.executor == address(0) || grant.amount == 0 || grant.minimumUnits == 0
+                || !controls.matches(grant.adapter, address(asset))
+        ) revert Forbidden();
         RiskManager.validateDeadline(grant.deadline);
         allocationGrant = grant;
         emit AllocationAuthorization(grant.executor, grant.adapter, grant.amount, grant.minimumUnits, grant.deadline);
@@ -114,8 +117,10 @@ contract ErolendVaultV1 is ReentrancyGuard {
         if (activeAdapter != address(0) || minimumUnits == 0) revert Forbidden();
         if (msg.sender != owner) {
             Grant memory grant = allocationGrant;
-            if (msg.sender != grant.executor || adapter != grant.adapter || amount != grant.amount ||
-                minimumUnits < grant.minimumUnits || deadline > grant.deadline) revert Forbidden();
+            if (
+                msg.sender != grant.executor || adapter != grant.adapter || amount != grant.amount
+                    || minimumUnits < grant.minimumUnits || deadline > grant.deadline
+            ) revert Forbidden();
         }
         delete allocationGrant;
         uint256 idle = asset.balanceOf(address(this));
@@ -141,7 +146,9 @@ contract ErolendVaultV1 is ReentrancyGuard {
     function settle(uint256 units, uint256 minimumAssets, uint256 deadline) external onlyOwner nonReentrant {
         address adapter = activeAdapter;
         if (adapter == address(0) || !controls.matches(adapter, address(asset))) revert Forbidden();
-        if (units == 0 || units > positionUnits || (units < positionUnits && minimumAssets == 0)) revert InvalidAmount();
+        if (units == 0 || units > positionUnits || (units < positionUnits && minimumAssets == 0)) {
+            revert InvalidAmount();
+        }
         RiskManager.validateDeadline(deadline);
         delete allocationGrant;
         uint256 closedCost = Math.mulDiv(positionCost, units, positionUnits);
@@ -150,7 +157,10 @@ contract ErolendVaultV1 is ReentrancyGuard {
         if (remaining == 0) IStrategyAdapter(adapter).exit(minimumAssets, deadline);
         else IPartialStrategyAdapter(adapter).exitPartial(units, minimumAssets, deadline);
         uint256 afterBalance = asset.balanceOf(address(this));
-        if (afterBalance < beforeBalance + minimumAssets || IStrategyAdapter(adapter).positionUnits(address(this)) != remaining) {
+        if (
+            afterBalance < beforeBalance + minimumAssets
+                || IStrategyAdapter(adapter).positionUnits(address(this)) != remaining
+        ) {
             revert InvalidSettlement();
         }
         uint256 proceeds = afterBalance - beforeBalance;
@@ -202,7 +212,9 @@ contract ErolendVaultV1 is ReentrancyGuard {
 
     event Deposited(uint256 assets);
     event Withdrawn(uint256 assets, bool nativeHype);
-    event AllocationAuthorization(address indexed executor, address indexed adapter, uint256 amount, uint256 minimumUnits, uint64 deadline);
+    event AllocationAuthorization(
+        address indexed executor, address indexed adapter, uint256 amount, uint256 minimumUnits, uint64 deadline
+    );
     event Allocated(address indexed adapter, uint256 assets, uint256 units);
     event Settled(address indexed adapter, uint256 units, uint256 proceeds, uint256 cost);
 }
