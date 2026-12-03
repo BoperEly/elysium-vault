@@ -125,6 +125,11 @@ test('compiled public build stays read-only and recovers from discovery failure'
     Object.defineProperty(window,'ethereum',{value:{isMetaMask:true,request(){throw Error('Unexpected injected wallet request');}}});
   });
   const sent:string[]=[];
+  const browserErrors:string[]=[];
+  page.on('pageerror',error=>browserErrors.push(error.message));
+  page.on('console',message=>{
+    if (message.type()==='error' && !fail) browserErrors.push(message.text());
+  });
   page.on('request',outgoing=>{if (outgoing.method()==='POST') sent.push(outgoing.url());});
   let fail=false;
   await page.route(publicApi+'/**',async route=>{
@@ -132,6 +137,31 @@ test('compiled public build stays read-only and recovers from discovery failure'
     const response=await fetch(route.request().url(),{signal:AbortSignal.timeout(8000)});
     await route.fulfill({status:response.status,json:await response.json(),headers:{'access-control-allow-origin':origin}});
   });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(build+'/');
+  await expect(page).toHaveTitle('Erolend');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href','https://erolend.xyz/');
+  const robots=await request.get(build+'/robots.txt');
+  expect(robots.headers()['content-type']).toContain('text/plain');
+  expect(await robots.text()).toContain('Sitemap: https://erolend.xyz/sitemap.xml');
+  const sitemap=await request.get(build+'/sitemap.xml');
+  expect(sitemap.headers()['content-type']).toContain('xml');
+  expect(await sitemap.text()).toContain('<loc>https://erolend.xyz/</loc>');
+  for (const [asset,contentType] of [['favicon.png','image/png'],['social.jpg','image/jpeg']]) {
+    const response=await request.get(build+'/assets/brand/'+asset);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain(contentType);
+  }
+  await page.getByRole('link',{name:'Open app'}).click();
+  await expect(page).toHaveURL(/#earn$/);
+  await expect(page).toHaveTitle('Earn | Erolend');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',/verified lending market observations/);
+  await page.getByRole('button',{name:'Toggle navigation'}).click();
+  await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Docs'}).click();
+  await expect(page).toHaveTitle('Docs | Erolend');
+  await page.goto(build+'/#docs/official-links-and-support');
+  await expect(page.getByRole('link',{name:'erolend.xyz'})).toHaveAttribute('href','https://erolend.xyz');
+  await expect(page.getByRole('link',{name:'@erolend'})).toHaveAttribute('href','https://x.com/erolend');
   await page.goto(build+'/?mode=local#create');
   await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
   await expect(page.getByText('Public Beta',{exact:true})).toHaveCount(0);
@@ -155,6 +185,7 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await expect(page.locator('.side-status')).toHaveCount(0);
   await page.getByRole('button',{name:'Connect wallet'}).click();
   await expect(page.getByRole('dialog',{name:'Connect wallet'})).toContainText('Connect to view your balances and positions on Elysium Mainnet.');
+  expect(browserErrors).toEqual([]);
   expect(sent).toEqual([]);
 });
 
@@ -168,6 +199,7 @@ test('Mainnet wallet reads real balances and follows account and network changes
     const app=window as unknown as {recordWalletMethod:(method:string)=>Promise<number>};
     let chain='0x1';
     let accounts:string[]=[];
+    let decline=true;
     const listeners=new Map<string,Set<(value:unknown)=>void>>();
     function emit(event:string,value:unknown) {
       listeners.get(event)?.forEach(listener=>listener(value));
@@ -187,7 +219,13 @@ test('Mainnet wallet reads real balances and follows account and network changes
         await app.recordWalletMethod(method);
         if (method==='eth_chainId') return chain;
         if (method==='eth_accounts') return accounts;
-        if (method==='eth_requestAccounts') return accounts=[first];
+        if (method==='eth_requestAccounts') {
+          if (decline) {
+            decline=false;
+            throw Object.assign(Error('Test wallet provider details'),{code:4001});
+          }
+          return accounts=[first];
+        }
         if (method==='wallet_switchEthereumChain' && params?.[0]?.chainId==='0x1863d') {
           chain=params[0].chainId;
           emit('chainChanged',chain);
@@ -198,6 +236,9 @@ test('Mainnet wallet reads real balances and follows account and network changes
     }});
   },{first});
   await page.goto(build+'/#portfolio');
+  await page.getByRole('button',{name:'Connect wallet',exact:true}).first().click();
+  await page.getByRole('button',{name:'Continue with wallet'}).click();
+  await expect(page.getByRole('alert')).toHaveText('Wallet connection was declined.');
   await page.getByRole('button',{name:'Connect wallet',exact:true}).first().click();
   await page.getByRole('button',{name:'Continue with wallet'}).click();
   await expect(page.getByText('Switch networks to view the portfolio')).toBeVisible();

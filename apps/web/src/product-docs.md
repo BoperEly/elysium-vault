@@ -811,13 +811,13 @@ USDC is a mark of Circle Internet Group, Inc. and its affiliates. HYPE and the H
 
 ## Official Links and Support
 
-**Designated website**
+**Official website**
 
-erolend.xyz. Domain ownership and launch have not been verified.
+[erolend.xyz](https://erolend.xyz)
 
-**Designated X account**
+**Official X account**
 
-@erolend. The public account could not be verified.
+[@erolend](https://x.com/erolend)
 
 **Source repository**
 

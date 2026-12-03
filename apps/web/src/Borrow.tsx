@@ -65,7 +65,7 @@ export function Borrow() {
   const [selected,setSelected]=useState<string>();
   const feed=useDiscoveryFeed();
   const now=Math.floor(Date.now()/1000);
-  const data=feed.data;
+  const data=feed.isError?undefined:feed.data;
   const markets=data?data.opportunities.flatMap(row=>borrowMarket(row,data.policy.maximumAgeSeconds,now)):[];
   const displayed=markets.filter(({collateral,loan,available})=>(collateral.symbol+' '+collateral.name+' '+loan.symbol+' '+loan.name)
     .toLowerCase().includes(query.trim().toLowerCase())&&(!liquidOnly||(available!==null&&available>0n)));
@@ -77,7 +77,7 @@ export function Borrow() {
       <label className="input-with-icon"><Search aria-hidden="true"/><input type="search" aria-label="Search borrow markets" placeholder="Search assets" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <label className="check"><input type="checkbox" checked={liquidOnly} onChange={event=>setLiquidOnly(event.target.checked)}/> With observed liquidity</label>
     </div>
-    {feed.isLoading?<Skeleton label="Loading borrowing markets…"/>:!discoveryApi||(!feed.data&&feed.isError)?<Empty title="Borrow markets are unavailable" error>
+    {feed.isLoading?<Skeleton label="Loading borrowing markets…"/>:!discoveryApi||feed.isError?<Empty title="Borrow markets are unavailable" error>
       {discoveryApi&&<button className="text-button" type="button" onClick={()=>void feed.refetch()}>Retry</button>}
     </Empty>:displayed.length===0?<Empty title="No matching borrow markets"/>:
       <div className="table-frame"><table className="borrow-table" aria-label="Verified borrow markets">

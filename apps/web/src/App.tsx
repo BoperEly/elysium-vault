@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useConnect, useConnection, useConnectors, useDisconnect, usePublicClient, useSwitchChain, useWalletClient } from 'wagmi';
-import { erc20Abi, encodeFunctionData, formatUnits, isAddress, keccak256, parseAbi, zeroAddress, type Address, type Hex, type Hash } from 'viem';
+import { BaseError, UserRejectedRequestError, erc20Abi, encodeFunctionData, formatUnits, isAddress, keccak256, parseAbi, zeroAddress, type Address, type Hex, type Hash } from 'viem';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { developmentChainId, localDeployment, mainnet } from '@elysium/config';
 import { parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
@@ -23,13 +23,20 @@ export const mode = import.meta.env.DEV
 export const localMode = mode === 'local';
 const testnetMode=import.meta.env.VITE_PUBLIC_BETA !== '1' && mode==='testnet';
 const betaMode=mode==='beta';
-const hostedBeta = betaMode && import.meta.env.VITE_PUBLIC_BETA === '1';
 const chainId = localMode ? developmentChainId : testnetMode && testnetChain ? testnetChain.id : mainnet.chainId;
 const vaultAssets=testnetMode ? testnetAssets : mainnet.assets;
 const repo='https://github.com/BoperEly/elysium-vault';
 const releaseAbi=parseAbi(['function reviewer() view returns (address)','function wrappedNative() view returns (address)',
   'function cap(address) view returns (uint256)','function guardian() view returns (address)','function paused() view returns (bool)']);
 const brand = 'Erolend';
+const pageDescriptions: Record<string,string> = {
+  earn:'Explore planned Erolend vault strategies and verified lending market observations on Elysium.',
+  borrow:'Compare read-only borrowing markets, collateral requirements, and historical rates on Elysium.',
+  portfolio:'View supported Elysium wallet balances and positions in verified Kinlend markets.',
+  markets:'Explore observed liquidity, rates, and risk screening across Elysium markets.',
+  history:'View the availability of Erolend vault activity on Elysium.',
+  docs:'Read Erolend documentation on product availability, market data, and risks.',
+};
 const getRoute = () => {
   const route=window.location.hash.slice(1)||'landing';
   if (route==='overview') return betaMode?'earn':'analytics';
@@ -40,6 +47,8 @@ const getRoute = () => {
 const short = (value: string) => value.slice(0, 6) + '…' + value.slice(-4);
 const errorText = (error: unknown) => error && typeof error === 'object' && 'shortMessage' in error
   ? String(error.shortMessage) : error instanceof Error ? error.message : 'Operation failed.';
+const walletRequestRejected = (error: Error) => error instanceof BaseError &&
+  Boolean(error.walk(cause => cause instanceof UserRejectedRequestError));
 
 export function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="metric"><span>{label}</span><strong><Value>{value}</Value></strong>{hint && <small>{hint}</small>}</div>;
@@ -82,6 +91,17 @@ export function App() {
     window.addEventListener('hashchange', listener);
     return () => window.removeEventListener('hashchange', listener);
   }, []);
+
+  useEffect(() => {
+    const page = docsRoute ? 'docs' : route;
+    document.title = page === 'landing' ? brand : `${pageTitle(page)} | ${brand}`;
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (description && pageDescriptions[page]) {
+      const original = description.content;
+      description.content = pageDescriptions[page];
+      return () => { description.content = original; };
+    }
+  }, [docsRoute, route]);
 
   const deployment = useQuery({
     queryKey: ['deployment',mode],
@@ -145,19 +165,8 @@ export function App() {
     },
   });
   const network = useQuery({
-    queryKey: ['network', chainId], enabled: hostedBeta || Boolean(rpc), refetchInterval: 15000,
+    queryKey: ['network', chainId], enabled: !betaMode && Boolean(rpc), refetchInterval: 15000,
     queryFn: async () => {
-      if (hostedBeta) {
-        const endpoint = new URL('/network', import.meta.env.VITE_DISCOVERY_API);
-        const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
-        if (!response.ok) throw Error('Elysium network status is unavailable.');
-        const data = await response.json();
-        if (data.chainId !== chainId || !['connected','stale'].includes(data.status) || !/^\d+$/.test(data.block) ||
-          !Number.isSafeInteger(data.timestamp) || data.timestamp > Date.now()/1000+5) {
-          throw Error('Elysium network status is unverified.');
-        }
-        return { number: BigInt(data.block), timestamp: BigInt(data.timestamp), stale:data.status==='stale' || Date.now()/1000-data.timestamp>120 };
-      }
       const [id, block] = await Promise.all([rpc!.getChainId(), rpc!.getBlock()]);
       if (id !== chainId) throw Error('RPC chain identity mismatch.');
       if (!localMode && Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) throw Error('The RPC tip is stale.');
@@ -362,8 +371,10 @@ export function App() {
     {wrongNetwork && <div className="notice warn">Your wallet is on a different network. <button className="button secondary" onClick={()=>switchChain.mutate({chainId})}>Switch network</button></div>}
     {!betaMode && (network.isError || network.data?.stale) && <div className="notice warn">Transactions are paused until the network can be verified. <button className="text-button" onClick={()=>void network.refetch()}>Retry</button></div>}
     {connect.isPending && <p role="status" className="notice">Waiting for wallet connection…</p>}
-    {connect.error && <div role="alert" className="notice warn">{errorText(connect.error)} Open this page in a browser with an injected wallet.</div>}
-    {switchChain.error && <div role="alert" className="notice warn">{errorText(switchChain.error)}</div>}
+    {connect.error && <div role="alert" className="notice warn">{walletRequestRejected(connect.error)
+      ? 'Wallet connection was declined.' : 'Could not connect. Open or unlock your browser wallet and try again.'}</div>}
+    {wrongNetwork && switchChain.error && <div role="alert" className="notice warn">{walletRequestRejected(switchChain.error)
+      ? 'Network switch was declined.' : `Could not switch networks. Select ${networkLabel} in your wallet and try again.`}</div>}
     {vault.error && <div role="alert" className="notice warn">{errorText(vault.error)}</div>}
   </>;
   const releaseNotice=testnetMode && <div className="notice" aria-label="Testnet release status"><strong>Testnet · Test assets only.</strong> {testnetDeployment?'Use a dedicated test wallet.':'Vault deployment is awaiting approval.'}</div>;
@@ -549,7 +560,7 @@ export function App() {
   return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions} readOnly={betaMode}>
     {!docsRoute&&<div className={'page-heading'+(route==='earn'||route==='borrow'?' earn-heading':'')}>
       <h1>{pageTitle(route)}</h1>{route==='earn'&&<p>Explore personal vaults and review lending markets on Elysium.</p>}
-      {route==='borrow'&&<p>Explore borrowing markets and access liquidity against supported collateral without selling your assets.</p>}
+      {route==='borrow'&&<p>Compare observed borrowing liquidity, collateral requirements, and historical rates.</p>}
     </div>}
     {releaseNotice}{status}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
