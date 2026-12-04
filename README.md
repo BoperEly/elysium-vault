@@ -4,7 +4,7 @@
 
 **The open capital layer for Elysium.**
 
-[Website](https://erolend.xyz) · [Launch App](https://erolend.xyz/earn) · [Docs](https://erolend.xyz/docs) · [X](https://x.com/erolend)
+[Website](https://erolend.xyz) · [Launch App](https://erolend.xyz/earn) · [Docs](https://erolend.xyz/docs) · [X](https://x.com/ErolendXyz)
 
 Erolend is an independent, open-source decentralized finance project building a unified experience for lending, borrowing, and non-custodial vault strategies on Elysium.
 
@@ -60,7 +60,8 @@ The architecture is designed around several core components:
 
 - **Application** — A unified interface for discovering markets and monitoring supported positions.
 - **Market discovery** — Blockchain-backed observations of external financial markets.
-- **Personal vaults** — Isolated, owner-controlled smart contract infrastructure under development.
+- **EVLE native lending** — Erolend’s on-chain USDC market against WHYPE collateral on Elysium. The market accounts for real lender cash, debt, and borrower interest. Its virtual reserve affects borrowing rates only.
+- **Idle Vault V2** — Separate, live vaults for owner-controlled HYPE and USDC custody and withdrawals.
 - **Strategy integration** — Controlled interaction with qualified external financial protocols.
 - **Execution engine** — Restricted and explicitly authorized financial operations under development.
 
@@ -98,9 +99,7 @@ The public Erolend application currently supports:
 - Borrowing market exploration.
 - Product documentation.
 
-Direct lending and borrowing integrations and personal vault functionality have been exercised in controlled development environments.
-
-Mainnet financial execution, personal vault deposits, borrowing execution, and automated capital allocation remain disabled pending applicable release requirements.
+Idle Vault V2 supports mainnet deposits and owner withdrawals. [EVLE](deployments/evle-mainnet.json) is the app’s primary lending market. Earn, Borrow, Markets, Portfolio, and Activity show native on-chain data. Supply and borrowing remain closed while EVLE qualifies independent pricing, authenticated sequencer status, and executable liquidation under stress. [Legacy positions](https://erolend.xyz/portfolio?lending=legacy) remain accessible. Automated strategy allocation remains disabled.
 
 Development tests are not equivalent to an independent security audit or production deployment.
 
@@ -136,7 +135,7 @@ For development setup, architecture, and testing instructions, see:
 | Website | https://erolend.xyz |
 | Application | https://erolend.xyz/earn |
 | Documentation | https://erolend.xyz/docs |
-| X | https://x.com/erolend |
+| X | https://x.com/ErolendXyz |
 | GitHub | https://github.com/erolend/erolend |
 
 No official Erolend token has been announced.

@@ -16,7 +16,6 @@ import { isAppPath, navigate, normalizeRoute, readRoute, routePath } from './rou
 import { formatTitle, homeDescription, publicPages, website } from './siteMetadata';
 import { devIdleRelease, idleRelease } from './idleV2';
 import { Evle, devEvleRelease, evleRelease } from './Evle';
-import { canPrioritizeEvle, readEvle } from '../../../packages/sdk/src/evle';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
 const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
@@ -72,10 +71,7 @@ export function App() {
   const switchChain = useSwitchChain();
   const rpc = usePublicClient({ chainId });
   const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease||Boolean(idleRelease)||Boolean(evleRelease)||devIdleRelease||devEvleRelease} });
-  const evleHealth=useQuery({queryKey:['evle-primary',evleRelease?.address],
-    enabled:Boolean(betaMode&&evleRelease?.primaryRiskHash&&rpc),refetchInterval:15_000,
-    queryFn:()=>readEvle(rpc!,evleRelease!,'0x0000000000000000000000000000000000000001')});
-  const nativePrimary=Boolean(evleRelease&&evleHealth.data&&!evleHealth.isError&&canPrioritizeEvle(evleRelease,evleHealth.data));
+  const nativePrimary=Boolean(betaMode&&evleRelease);
   const showLegacy=!nativePrimary||legacyLending;
 
   useEffect(() => {
@@ -440,7 +436,7 @@ export function App() {
   if (route==='earn') {
     body=<div className="earn-content">
       <VaultProducts showLink/>
-      {testnetMode?<Empty title="Market research is available on Mainnet"/>:
+      {nativePrimary?null:testnetMode?<Empty title="Market research is available on Mainnet"/>:
         <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery embedded hideKinlend={!showLegacy}/></Suspense>}
     </div>;
   } else if (route==='explore' && betaMode) {
@@ -455,6 +451,7 @@ export function App() {
       {showLegacy?<FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local={false}
         correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>:
         <a className="text-button" href="/portfolio?lending=legacy">View existing external lending positions</a>}
+      {nativePrimary&&legacyLending&&<a className="text-button" href="/portfolio">Back to Erolend positions</a>}
       {idleRelease?idleVaultPanel:<p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>}
     </Suspense>;
   } else if (betaMode&&(devIdleRelease||devEvleRelease)&&route==='create') {
@@ -522,13 +519,14 @@ export function App() {
       </form><a className="text-button" href="/activity">Transaction history</a>
     </section>;
   } else if (route==='borrow') {
-    body=!showLegacy?<a className="text-button" href="/portfolio?lending=legacy">Manage an existing external position</a>:
+    body=nativePrimary?<a className="text-button" href="/portfolio?lending=legacy">View legacy lending positions</a>:
       testnetMode?<Empty title="Borrow market research is available on Mainnet"/>:
       <Suspense fallback={<Skeleton label="Loading borrowing markets…"/>}><Borrow/></Suspense>;
   } else if ((route==='markets'||route==='strategies')&&testnetMode) {
     body=<Empty title="Strategies are unavailable on Testnet">Verified deposits remain idle.</Empty>;
   } else if (route==='markets') {
-    body=<Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery hideKinlend={!showLegacy}/></Suspense>;
+    body=nativePrimary?<a className="text-button" href="/portfolio?lending=legacy">View legacy lending positions</a>:
+      <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery/></Suspense>;
   } else if (route==='strategies') {
     body=<div className="public-overview"><section className="overview-note"><h2>Vault strategy eligibility</h2>
       <p>Mainnet allocation is closed. A strategy needs qualified independent pricing, measurable withdrawal liquidity, and deployment-specific security review.</p>
@@ -588,11 +586,11 @@ export function App() {
 
   return <Workspace brand={brand} route={route} menu={menu} setMenu={setMenu} wallet={walletActions} readOnly={betaMode}>
     {!docsRoute&&<div className={'page-heading'+(route==='earn'||route==='borrow'?' earn-heading':'')}>
-      <h1>{pageTitle(route)}</h1>{route==='earn'&&<p>Explore personal vaults and review lending markets on Elysium.</p>}
-      {route==='borrow'&&<p>Compare observed borrowing liquidity, collateral requirements, and historical rates.</p>}
+      <h1>{pageTitle(route)}</h1>{route==='earn'&&<p>{nativePrimary?'View native USDC lending and manage your personal vaults.':'Explore personal vaults and review lending markets on Elysium.'}</p>}
+      {route==='borrow'&&<p>{nativePrimary?'View the native USDC market and WHYPE collateral requirements.':'Compare observed borrowing liquidity, collateral requirements, and historical rates.'}</p>}
     </div>}
     {releaseNotice}{status}
-    {betaMode&&['earn','borrow','markets','portfolio','history'].includes(route)&&
+    {betaMode&&['earn','borrow','markets','portfolio','history'].includes(route)&&!(route==='portfolio'&&legacyLending)&&
       <Evle key={route+address} route={route} address={address} rpc={rpc} wallet={wallet.data} correctNetwork={!wrongNetwork}
         connect={()=>setConnectOpen(true)}/>}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>

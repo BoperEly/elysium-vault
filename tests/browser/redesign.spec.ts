@@ -156,24 +156,27 @@ test('compiled public build stays read-only and recovers from discovery failure'
   await expect(rightNav.nth(0)).toHaveAccessibleName('Erolend on X');
   await expect(rightNav.nth(1)).toHaveAccessibleName('Erolend on GitHub');
   await expect(rightNav.nth(2)).toHaveText('Launch app');
-  for (const [index,url] of ['https://x.com/erolend','https://github.com/erolend/erolend'].entries()) {
+  for (const [index,url] of ['https://x.com/ErolendXyz','https://github.com/erolend/erolend'].entries()) {
     await expect(rightNav.nth(index)).toHaveAttribute('href',url);
     await expect(rightNav.nth(index)).toHaveAttribute('target','_blank');
     await expect(rightNav.nth(index)).toHaveAttribute('rel','noopener noreferrer');
     await expect(rightNav.nth(index)).toHaveAttribute('title',/Erolend on/);
   }
+  await expect(page.getByRole('contentinfo').getByRole('link',{name:'Erolend on X'})).toHaveAttribute('href','https://x.com/ErolendXyz');
+  await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute('content','@ErolendXyz');
   expect(await page.locator('.landing-header').evaluate(header=>header.scrollWidth)).toBe(320);
   await expect(page.locator('.hero').getByRole('link',{name:'Docs'})).toBeVisible();
   await page.getByRole('link',{name:'Launch app'}).click();
   await expect(page).toHaveURL(/\/earn$/);
   await expect(page).toHaveTitle('Earn | Erolend');
+  await expect(page.getByRole('contentinfo').getByRole('link',{name:'Erolend on X'})).toHaveAttribute('href','https://x.com/ErolendXyz');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',/verified lending market observations/);
   await page.getByRole('button',{name:'Toggle navigation'}).click();
   await page.getByRole('navigation',{name:'Primary'}).getByRole('link',{name:'Docs'}).click();
   await expect(page).toHaveTitle('Docs | Erolend');
   await page.goto(build+'/docs/official-links-and-support');
   await expect(page.getByRole('link',{name:'erolend.xyz'})).toHaveAttribute('href','https://erolend.xyz');
-  await expect(page.getByRole('link',{name:'@erolend'})).toHaveAttribute('href','https://x.com/erolend');
+  await expect(page.getByRole('link',{name:'@ErolendXyz'})).toHaveAttribute('href','https://x.com/ErolendXyz');
   await page.goto(build+'/create?mode=local');
   await expect(page.getByText('Vault creation is unavailable on Mainnet')).toBeVisible();
   await expect(page.getByText('Public Beta',{exact:true})).toHaveCount(0);

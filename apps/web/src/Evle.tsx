@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress, type Address, type Hex,
   type PublicClient, type WalletClient } from 'viem';
 import { parseAmount } from '@elysium/sdk';
-import { evleAbi, evleLabels, prepareEvle, readEvle, type EvleAction, type EvleRelease } from '../../../packages/sdk/src/evle';
+import { evleAbi, evleLabels, hasApprovedEvleRisk, prepareEvle, readEvle, type EvleAction, type EvleRelease } from '../../../packages/sdk/src/evle';
 import { checkIdleWallet } from './idleV2';
 import { Dialog } from './Ui';
 
@@ -39,6 +39,8 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
   const market=useQuery({queryKey:['evle',address,release?.address],enabled:Boolean(release&&rpc&&(!address||correctNetwork)),
     queryFn:()=>readEvle(rpc!,release!,address??viewAddress),refetchInterval:15_000});
   const state=market.isError?undefined:market.data;
+  const approvedSource=Boolean(release&&state&&hasApprovedEvleRisk(release,state.riskHash));
+  const approvedRisk=Boolean(approvedSource&&state?.risk);
   const activity=useQuery({queryKey:['evle-activity',address,release?.address],enabled:Boolean(address&&release&&rpc&&route==='history'&&state),
     queryFn:async()=>{
       const toBlock=state!.blockNumber-1n;
@@ -48,12 +50,12 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
         .filter(log=>isAddressEqual(log.args.account,address!)).reverse();
     }});
   const actions=state?[
-    ...(state.supplyOpen?['supply' as const]:[]),
-    ...(state.supplyShares>0n?['withdraw' as const]:[]),
-    ...(state.borrowingOpen&&state.risk&&state.risk[1]>0n?['borrow' as const]:[]),
+    ...(state.supplyOpen&&approvedSource?['supply' as const]:[]),
+    ...(state.supplyShares>0n&&state.cash>0n?['withdraw' as const]:[]),
+    ...(state.borrowingOpen&&approvedRisk&&state.risk![1]>=1_000_000n?['borrow' as const]:[]),
     ...(state.owed>0n?['repay' as const]:[]),
-    ...(state.owed>0n||state.risk?['addCollateral' as const]:[]),
-    ...(state.collateral>0n&&(state.owed===0n||state.risk)?['removeCollateral' as const]:[]),
+    ...(state.owed>0n||approvedRisk?['addCollateral' as const]:[]),
+    ...(state.collateral>0n&&(state.owed===0n||approvedRisk)?['removeCollateral' as const]:[]),
   ]:[];
   const selected=actions.includes(operation)?operation:actions[0];
 
@@ -88,6 +90,7 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
       signingAccounts.add(address);
       setQuote(undefined);
       try {
+        if (!actions.includes(displayed.action)) throw Error('This EVLE operation is currently unavailable.');
         await checkIdleWallet(wallet,address);
         const current=await prepareEvle(rpc,release,address,displayed.action,displayed.amount);
         await checkIdleWallet(wallet,address);
@@ -106,7 +109,7 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
 
   return <section className="section-block">
     <h2>Erolend Virtual Liquidity Engine</h2>
-    {!release?<p>Native USDC lending against WHYPE is awaiting deployment.</p>:!state?
+    {!release?<p>Native USDC lending against WHYPE is closed pending risk-source activation.</p>:!state?
       <p>{market.isError?'Market data could not be verified.':address&&!correctNetwork?'Switch to Elysium Mainnet.':'Checking market…'}</p>:<>
       <dl className="detail-grid">
         <dt>Lender assets</dt><dd>{usdc(state.assets)}</dd><dt>Available cash</dt><dd>{usdc(state.cash)}</dd>
@@ -120,9 +123,9 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
           <dt>Your outstanding debt</dt><dd>{usdc(state.owed)}</dd>
           <dt>Borrow limit</dt><dd>{state.risk?usdc(state.risk[1]):'Unavailable'}</dd></>}
       </dl>
-      {!state.risk&&<p>New borrowing requires verified collateral pricing and liquidation depth.</p>}
-      {!state.supplyOpen&&<p>Supply is closed. Available withdrawals remain open.</p>}
-      {route==='history'&&address&&(activity.isError?<p>Recent market activity is unavailable.</p>:
+      {!approvedRisk&&<p>New borrowing is unavailable pending verified pricing, sequencer health, and liquidation capacity.</p>}
+      {(!state.supplyOpen||!approvedSource)&&<p>Supply is closed. Existing lenders can withdraw available cash.</p>}
+      {route==='history'&&address&&(activity.isError?<p>Recent market activity is unavailable.</p>:activity.isPending?<p>Checking recent EVLE activity…</p>:
         activity.data?.length?<ul>{activity.data.map(log=><li key={log.transactionHash+':'+log.logIndex}>
           {log.eventName} · <a href={'https://elysium.kinetiq.xyz/tx/'+log.transactionHash}>Transaction</a></li>)}</ul>:
           <p>No confirmed EVLE activity in the latest 2,000 blocks.</p>)}

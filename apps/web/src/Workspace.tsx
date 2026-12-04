@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Activity, BookOpen, ChartNoAxesCombined, CirclePlus, Compass, House, Layers3, Menu, Vault, X,
   Landmark, Search, Settings, ShieldCheck, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { navigate, routePath } from './routing';
+import { xProfile } from './siteMetadata';
 import { Brand, Dialog, Empty, IconButton } from './Ui';
 
 type Page = {id:string; label:string; icon:LucideIcon};
@@ -84,6 +85,7 @@ export function Workspace({ brand, route, menu, setMenu, wallet, readOnly, child
       </div>
     </div></header>
     <main id="workspace-content" tabIndex={-1} className="workspace-main"><div key={route} className="route-pane">{children}</div></main>
+    <footer className="workspace-footer"><a href={xProfile} target="_blank" rel="noopener noreferrer">Erolend on X</a></footer>
     {search && <Palette readOnly={readOnly} onClose={()=>setSearch(false)}/>}
   </div>;
 }

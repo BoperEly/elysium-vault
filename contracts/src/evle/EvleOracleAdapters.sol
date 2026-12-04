@@ -11,10 +11,13 @@ interface IEvleQuoteFeed {
 
 interface IEvleLiquidationDepth {
     function pair() external view returns (address collateral, address loan);
+    /// @dev Executable USDC proceeds under the reviewed stress assumptions, net of route costs.
+    /// The observation must cover the relevant position sizes and exclude temporary or double-counted liquidity.
     function stressedProceeds() external view returns (uint256 assets, uint256 observedAt);
 }
 
 interface IEvleSequencerGate {
+    /// @dev A safe observation attests to sequencer uptime and expiry of the post-recovery grace period.
     function status() external view returns (bool safe, uint256 observedAt);
 }
 
@@ -73,6 +76,11 @@ contract EvleRiskPolicy is IEvleRiskSource {
 
     address private constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
     address private constant WHYPE = 0xbA876237B0F021A6c6D852d6c26E107997cC5E81;
+    uint256 private constant MINIMUM_DEBT = 1e6;
+    uint256 private constant MARKET_DEBT_CAP = 250e6;
+    uint256 private constant BPS = 10_000;
+    uint256 private constant LIQUIDATION_BONUS_BPS = 500;
+    uint256 private constant MAX_OBSERVATION_AGE = 5 minutes;
     IEvleQuoteFeed private immutable primary;
     IEvleQuoteFeed private immutable secondary;
     IEvleLiquidationDepth private immutable depth;
@@ -81,16 +89,18 @@ contract EvleRiskPolicy is IEvleRiskSource {
     bytes32 private immutable secondaryHash;
     bytes32 private immutable depthHash;
     bytes32 private immutable sequencerHash;
+    uint256 public immutable maxDebt;
 
     constructor(
         IEvleQuoteFeed primary_,
         IEvleQuoteFeed secondary_,
         IEvleLiquidationDepth depth_,
-        IEvleSequencerGate sequencer_
+        IEvleSequencerGate sequencer_,
+        uint256 maxDebt_
     ) {
         if (
             address(primary_) == address(secondary_) || address(depth_) == address(primary_)
-                || address(depth_) == address(secondary_)
+                || address(depth_) == address(secondary_) || maxDebt_ < MINIMUM_DEBT || maxDebt_ > MARKET_DEBT_CAP
         ) {
             revert InvalidSource();
         }
@@ -103,6 +113,7 @@ contract EvleRiskPolicy is IEvleRiskSource {
         secondaryHash = _pin(address(secondary_));
         depthHash = _pin(address(depth_));
         sequencerHash = address(sequencer_).codehash;
+        maxDebt = maxDebt_;
     }
 
     function _pin(address target) private view returns (bytes32) {
@@ -122,13 +133,21 @@ contract EvleRiskPolicy is IEvleRiskSource {
         }
         if (address(sequencer).codehash != sequencerHash) revert InvalidSource();
         (bool safe, uint256 observedAt) = sequencer.status();
-        if (!safe || observedAt > block.timestamp || block.timestamp - observedAt > 5 minutes) revert InvalidSource();
+        if (!safe || !_fresh(observedAt)) revert InvalidSource();
         (first, firstTime) = primary.quote();
         (second, secondTime) = secondary.quote();
     }
 
     function liquidationDepth() external view returns (uint256 assets, uint256 observedAt) {
         if (address(depth).codehash != depthHash) revert InvalidSource();
-        return depth.stressedProceeds();
+        (uint256 proceeds, uint256 timestamp) = depth.stressedProceeds();
+        if (!_fresh(timestamp)) revert InvalidSource();
+        // EVLE compares the return value with debt including accrued interest. Leave room for the
+        // liquidation bonus and round down to the nearest USDC base unit.
+        return (Math.min(maxDebt, Math.mulDiv(proceeds, BPS, BPS + LIQUIDATION_BONUS_BPS)), timestamp);
+    }
+
+    function _fresh(uint256 timestamp) private view returns (bool) {
+        return timestamp != 0 && timestamp <= block.timestamp && block.timestamp - timestamp <= MAX_OBSERVATION_AGE;
     }
 }

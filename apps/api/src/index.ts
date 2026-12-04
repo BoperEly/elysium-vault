@@ -5,6 +5,7 @@ import kinlend from '../../../deployments/kinlend-evidence.json';
 import protocols from '../../../deployments/protocols.json';
 import { collectVenue, discoveryPolicy, presentDiscovery, venues, type DiscoveryEnv } from './discovery';
 import { networkStatus, rpcPool, type NetworkSample, type ProviderHealth, type RpcClient, type RpcEnv } from './rpc';
+import { sampleEvleRisk, unavailableEvleRisk } from './evle';
 import type { Opportunity } from '../../../packages/shared/src/discovery';
 
 interface Statement {
@@ -28,6 +29,8 @@ export interface Env extends DiscoveryEnv, RpcEnv {
   INDEX_FACTORY?: string;
   INDEX_START?: string;
   DISCOVERY_INTERVAL_MINUTES?: string;
+  EVLE_MONITOR?: string;
+  EVLE_APPROVED_RISK_HASH?: string;
 }
 
 const event = parseAbiItem('event VaultCreated(address indexed owner,address indexed asset,address vault)');
@@ -69,6 +72,7 @@ interface HeartbeatData {
   nextVenue?: number;
   nextDiscoveryAt?: number;
   discoveryFailures?: number;
+  evle?: {checkedAt:number; block:string|null; checks:Awaited<ReturnType<typeof sampleEvleRisk>>};
 }
 type HeartbeatRow = {checked_at:string;payload:string};
 const networkCache = new WeakMap<Env, { expires:number; value:NetworkSample }>();
@@ -132,6 +136,12 @@ export async function handle(request: Request, env: Env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === '/health') return json({ status: 'ok', indexConfigured: Boolean(indexConfig(env)), mode: 'read-only' });
+  if (path === '/markets/evle/risk') {
+    const heartbeat = await env.DB?.prepare(heartbeatQuery).first<HeartbeatRow>();
+    const evle = heartbeat ? (JSON.parse(heartbeat.payload) as HeartbeatData).evle : undefined;
+    const age = evle ? Date.now()-evle.checkedAt : Infinity;
+    return age>=0&&age<=180_000 ? json(evle,200,15) : json({checks:unavailableEvleRisk()},503);
+  }
   if (path === '/markets/kinlend') return json(kinlend, 200, 300);
   if (path === '/protocols') return json({ protocols }, 200, 300);
   if (path === '/discovery') {
@@ -236,8 +246,18 @@ export default {
     let index = 'unavailable';
     let discoveryFailures = prior.discoveryFailures ?? 0;
     let nextDiscoveryAt = prior.nextDiscoveryAt ?? 0;
+    const monitor = env.EVLE_MONITOR==='1' && now-(prior.evle?.checkedAt??0)>=120_000;
+    const unavailable = {checkedAt:now,block:null,checks:unavailableEvleRisk()};
+    let evle:HeartbeatData['evle'] = monitor ? unavailable : prior.evle;
     try {
       const sample = await pool.read(async (rpc,latest) => {
+        if (monitor && latest.number && latest.hash) {
+          const block = latest.number;
+          try {
+            const checks = await sampleEvleRisk(rpc,block,latest.timestamp,env.EVLE_APPROVED_RISK_HASH);
+            evle = (await rpc.getBlock({blockNumber:block})).hash===latest.hash ? {checkedAt:now,block:String(block),checks} : unavailable;
+          } catch { evle = unavailable; }
+        }
         if (!shouldSample) {
           index = await updateIndex(env,rpc,latest.number!);
           return null;
@@ -274,7 +294,7 @@ export default {
     const network=current && (!prior.network || BigInt(current.block)>=BigInt(prior.network.block))?current:prior.network;
     const payload={...disabledStrategies(0),block:network?.block??null,index,discovery,network,
       providers:pool.health,requests:pool.requests(),nextVenue:shouldSample?(nextVenue+1)%venues.length:nextVenue,
-      nextDiscoveryAt,discoveryFailures};
+      nextDiscoveryAt,discoveryFailures,evle};
     if (env.DB) await env.DB.prepare(`INSERT INTO heartbeat VALUES ('strategy',?,?) ON CONFLICT(key)
       DO UPDATE SET checked_at=excluded.checked_at,payload=excluded.payload WHERE excluded.checked_at>heartbeat.checked_at`)
       .bind(checkedAt,JSON.stringify(payload)).run();

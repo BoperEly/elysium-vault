@@ -43,9 +43,7 @@ Erolend does not promise fixed returns, guaranteed profits, or risk-free financi
 
 ### Current availability
 
-Erolend currently provides a read-only market discovery experience. Vault operations have been exercised in controlled development environments, but real-money deposits, withdrawals through new Erolend vaults, borrowing execution, and automated strategy execution are not currently enabled.
-
-These capabilities require further validation before public activation.
+Idle Vault V2 supports HYPE and USDC deposits and owner withdrawals on Elysium Mainnet. The Erolend Virtual Liquidity Engine (EVLE) is deployed with supply and borrowing closed. Automated strategy execution remains disabled.
 
 ## How Erolend Works
 
@@ -63,9 +61,13 @@ The interface presents verified market information, supported asset details, pos
 
 The discovery system reads available blockchain and protocol data to identify lending markets and other financial opportunities.
 
+**Native lending market**
+
+EVLE is Erolend’s own USDC lending market with WHYPE collateral. Lender shares account for real USDC and borrower debt. The virtual reserve affects the rate model only. New borrowing is limited by actual cash, collateral value, real utilization, and stressed liquidation capacity. Activation requires two independent price sources, authenticated sequencer status, and a qualified liquidation route.
+
 **Personal vault infrastructure**
 
-The vault architecture is designed to isolate user assets and enforce ownership and permission boundaries.
+Idle Vault V2 is separate from EVLE. Each vault isolates assets and gives its owner control of withdrawals. The lending rollout does not move existing vault or legacy lending balances.
 
 **Strategy infrastructure**
 
@@ -89,7 +91,7 @@ To begin:
 4. Review the available asset information and market details.
 5. Read the relevant risks before considering any future transaction.
 
-Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio reads native HYPE, canonical USDC and WHYPE, and positions in the 12 listed Kinlend markets. Switch accounts in your wallet to view a different account, or select **Disconnect** to end the connection.
+Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio shows your supplied USDC, WHYPE collateral, and outstanding debt in EVLE. Open [legacy positions](https://erolend.xyz/portfolio?lending=legacy) for supported Kinlend positions and wallet balances. Switch accounts in your wallet to view a different account, or select **Disconnect** to end the connection.
 
 Wallet connection allows the application to access the public wallet address and supported wallet information. Connecting a wallet does not itself transfer assets.
 
@@ -97,7 +99,7 @@ Never share your recovery phrase or private key.
 
 Erolend will never require your recovery phrase to connect a wallet.
 
-During the read-only release, transaction execution remains restricted.
+Review the status of your chosen product before authorizing a transaction.
 
 ## Product Availability
 
@@ -110,6 +112,7 @@ Erolend separates market discovery from financial execution.
 - Observed supply rates and dated borrowing rates where available.
 - Market liquidity information.
 - Market risk information.
+- Idle Vault V2 creation, HYPE and USDC deposits, and owner withdrawals.
 - Docs.
 
 **Validated in development environments**
@@ -124,7 +127,7 @@ Erolend separates market discovery from financial execution.
 
 **Not currently enabled for public financial use**
 
-- Mainnet personal vault creation and deposits.
+- EVLE supply and borrowing.
 - Live vault strategy allocation.
 - Borrowing and repayment execution through Erolend.
 - Autonomous rebalancing.
@@ -139,11 +142,7 @@ Availability may change only after the relevant release requirements are satisfi
 
 ## Earn
 
-Earn is Erolend's planned non-custodial vault product.
-
-It is designed to simplify access to qualified decentralized financial strategies while preserving user ownership.
-
-Instead of requiring users to manually evaluate every supported strategy, the vault infrastructure is intended to provide controlled allocation mechanisms subject to eligibility checks and explicit permissions.
+Earn is where Erolend will offer direct USDC supply to EVLE after activation. Idle Vault V2 holds HYPE and USDC separately, and strategy allocation requires its own release review.
 
 ### How earning works
 
@@ -191,7 +190,7 @@ Future vault withdrawals may be limited by available idle assets, strategy redem
 
 Erolend does not guarantee instant withdrawals from every external financial position.
 
-Earn is currently available for exploration only. Mainnet vault deposits and strategy allocation are disabled.
+Direct EVLE supply and automated strategy allocation are closed. Idle Vault V2 deposits and owner withdrawals are available.
 
 ## Borrow
 
@@ -247,9 +246,9 @@ Users must account for applicable interest, transaction costs, and underlying pr
 
 ### Is borrowing available now?
 
-Erolend currently provides a read-only borrowing market interface. Kinlend supplies the underlying market observations. Available liquidity and utilization come from the discovery feed. Borrow APR is annualized from the verified rate model at the observation block when available. Older rates are labeled historical. Rates can change before a transaction. The market oracle is not an independently qualified price. Borrowing and repayment execution are unavailable.
+EVLE will support USDC borrowing and repayment with WHYPE collateral once its risk infrastructure qualifies. The protocol charges a 10% fee on interest actually paid. An unhealthy position may be liquidated. Prices, rates, and available liquidity can change between review and execution.
 
-Collateral deposits, borrowing, repayment, and collateral withdrawal execution through Erolend are not enabled on mainnet.
+EVLE is the primary market in Earn, Borrow, Markets, Portfolio, and Activity. Supply and borrowing remain closed while pricing, sequencer health, and stressed liquidation depth are qualified. Legacy Kinlend positions have a separate Portfolio view.
 
 Borrowing is separate from the personal vault product. Erolend does not automatically borrow against a user's vault assets.
 
@@ -296,15 +295,13 @@ Users should review the relevant issuer's terms.
 
 ## Portfolio and Activity
 
-Portfolio shows wallet balances and verified on-chain positions for the selected Kinlend market. It shows supplied assets, collateral, outstanding debt, and interest accrued since the last protocol update. The liquidation indication uses the market's oracle and displays the observation time. Personal vault balances and automated strategy execution are unavailable on Mainnet.
+Portfolio shows wallet balances and verified on-chain positions. The legacy view shows supplied assets, collateral, and outstanding debt from supported Kinlend markets. Idle Vault V2 balances and activity are separate from lending positions.
 
 Activity is intended to provide a history of supported and confirmed transactions.
 
 Transaction history should distinguish pending, confirmed, failed, and replaced transactions where applicable.
 
 Erolend does not fabricate portfolio balances, earnings, or transaction history.
-
-During the current release, views are limited to supported read-only information.
 
 An unavailable position should not be interpreted as proof that no position exists on an external protocol.
 
@@ -502,11 +499,7 @@ Costs associated with swaps, slippage, strategy entry, redemption, and other fin
 
 **Erolend fees**
 
-Any future Erolend-specific fees must be disclosed before they are enabled.
-
-Erolend's current read-only release does not collect vault performance fees or borrowing execution fees.
-
-Erolend has not announced a future fee rate.
+EVLE allocates 10% of borrower interest actually paid to the protocol. Idle Vault V2 has no performance fee, and EVLE borrowing is currently closed.
 
 # Risk and security
 
@@ -817,7 +810,7 @@ USDC is a mark of Circle Internet Group, Inc. and its affiliates. HYPE and the H
 
 **Official X account**
 
-[@erolend](https://x.com/erolend)
+[@ErolendXyz](https://x.com/ErolendXyz)
 
 **Source repository**
 

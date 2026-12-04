@@ -1,4 +1,5 @@
 export const website = 'https://erolend.xyz';
+export const xProfile = 'https://x.com/ErolendXyz';
 export const homeDescription = 'The open capital layer for Elysium. Explore read-only lending and borrowing market data and planned non-custodial vault strategies.';
 export const publicPages: Record<string, [string, string]> = {
   '/': ['Erolend', homeDescription],

@@ -1,4 +1,4 @@
-import { encodeFunctionData, erc20Abi, isAddressEqual, keccak256, parseAbi, type Address, type Hex, type PublicClient } from 'viem';
+import { encodeFunctionData, erc20Abi, isAddressEqual, keccak256, parseAbi, zeroHash, type Address, type Hex, type PublicClient } from 'viem';
 import { mainnet } from '@elysium/config';
 
 export type EvleRelease={address:Address;runtimeHash:Hex;blockNumber:bigint;primaryRiskHash?:Hex};
@@ -59,11 +59,8 @@ export async function readEvle(rpc:PublicClient, release:EvleRelease, account:Ad
     collateral:position[0],supplyShares,positionAssets,owed,apr,supplyApr,risk,riskHash};
 }
 
-export function canPrioritizeEvle(release:EvleRelease,state:Pick<Awaited<ReturnType<typeof readEvle>>,
-  'supplyOpen'|'borrowingOpen'|'cash'|'debt'|'risk'|'riskHash'>) {
-  const debtRoom=(state.cash+state.debt)*7_000n/10_000n-state.debt;
-  return Boolean(release.primaryRiskHash&&release.primaryRiskHash===state.riskHash&&state.supplyOpen&&state.borrowingOpen&&
-    state.risk&&state.risk[2]>=250_000_000n&&state.cash>=1_000_000n&&debtRoom>=1_000_000n&&state.debt<=249_000_000n);
+export function hasApprovedEvleRisk(release:EvleRelease,riskHash:Hex) {
+  return riskHash!==zeroHash&&release.primaryRiskHash===riskHash;
 }
 
 export async function prepareEvle(rpc:PublicClient,release:EvleRelease,account:Address,action:EvleAction,amount:bigint) {
@@ -73,10 +70,11 @@ export async function prepareEvle(rpc:PublicClient,release:EvleRelease,account:A
   let to=release.address;
   let data:Hex;
   let label=evleLabels[action];
-  if ((action==='borrow'||(action==='removeCollateral'&&state.owed>0n))&&(!state.borrowingOpen||!state.risk)) {
+  const approvedSource=hasApprovedEvleRisk(release,state.riskHash);
+  if ((action==='borrow'||(action==='removeCollateral'&&state.owed>0n))&&(!approvedSource||!state.borrowingOpen||!state.risk)) {
     throw Error('Verified collateral pricing or liquidation depth is unavailable.');
   }
-  if (action==='supply'&&!state.supplyOpen) throw Error('Supply is paused.');
+  if (action==='supply'&&(!state.supplyOpen||!approvedSource)) throw Error('Supply is paused.');
   if (action==='borrow'&&amount>state.risk![1]) throw Error('Amount exceeds the executable borrowing limit.');
   if (action==='removeCollateral'&&amount>state.collateral) throw Error('Amount exceeds the position collateral.');
   if (action==='repay'&&amount>state.owed) throw Error('Amount exceeds the current debt.');

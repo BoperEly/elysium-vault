@@ -3,6 +3,12 @@ pragma solidity ^0.8.30;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {EvleMarket, IEvleRiskSource} from "../src/evle/EvleMarket.sol";
+import {
+    EvleRiskPolicy,
+    IEvleQuoteFeed,
+    IEvleLiquidationDepth,
+    IEvleSequencerGate
+} from "../src/evle/EvleOracleAdapters.sol";
 
 interface EvleVm {
     function etch(address target, bytes calldata code) external;
@@ -31,7 +37,7 @@ contract EvleAssetFixture is ERC20 {
     }
 }
 
-contract EvleRiskFixture is IEvleRiskSource {
+contract EvleRiskFixture is IEvleRiskSource, IEvleQuoteFeed, IEvleLiquidationDepth, IEvleSequencerGate {
     address private immutable collateral;
     address private immutable loan;
     uint256 private p;
@@ -45,7 +51,12 @@ contract EvleRiskFixture is IEvleRiskSource {
         loan = loan_;
     }
 
-    function pair() external view returns (address, address) {
+    function pair()
+        external
+        view
+        override(IEvleRiskSource, IEvleQuoteFeed, IEvleLiquidationDepth)
+        returns (address, address)
+    {
         return (collateral, loan);
     }
 
@@ -59,6 +70,18 @@ contract EvleRiskFixture is IEvleRiskSource {
 
     function liquidationDepth() external view returns (uint256, uint256) {
         return (depth, depthTime);
+    }
+
+    function quote() external view returns (uint256, uint256) {
+        return (p, time);
+    }
+
+    function stressedProceeds() external view returns (uint256, uint256) {
+        return (depth, depthTime);
+    }
+
+    function status() external view returns (bool, uint256) {
+        return (p != 0, time);
     }
 }
 
@@ -101,6 +124,43 @@ contract EvleMarketTest {
         uint256 shares = market.previewBorrowShares(amount);
         vm.prank(borrower);
         market.borrow(amount, shares);
+    }
+
+    function testRiskPolicyEnforcesLiveDepthBelowMarketCapAndFailsClosed() external {
+        vm.warp(1 hours);
+        EvleRiskFixture secondary = new EvleRiskFixture(WHYPE, USDC);
+        EvleRiskFixture depth = new EvleRiskFixture(WHYPE, USDC);
+        EvleRiskFixture sequencer = new EvleRiskFixture(WHYPE, USDC);
+        uint256 now_ = block.timestamp;
+        source.set(100e18, 0, now_, 0, 0);
+        secondary.set(100e18, 0, now_, 0, 0);
+        sequencer.set(1, 0, now_, 0, 0);
+        depth.set(0, 0, 0, 26_250_000, now_);
+
+        EvleRiskPolicy policy = new EvleRiskPolicy(source, secondary, depth, sequencer, 20e6);
+        market.configureRisk(policy, address(policy).codehash);
+        market.setEntry(true, true);
+        market.supply(100e6, market.previewSupply(100e6));
+        vm.prank(borrower);
+        market.depositCollateral(1 ether);
+        (, uint256 limit,) = market.riskLimits(borrower);
+        require(limit == 20e6);
+
+        depth.set(0, 0, 0, 10_500_001, now_);
+        uint256 shares = market.previewBorrowShares(10e6 + 1);
+        vm.prank(borrower);
+        vm.expectRevert(EvleMarket.LiquidityLimit.selector);
+        market.borrow(10e6 + 1, shares);
+        _borrow(10e6);
+
+        depth.set(0, 0, 0, 26_250_000, now_ - 301);
+        vm.expectRevert(EvleRiskPolicy.InvalidSource.selector);
+        market.riskLimits(borrower);
+        sequencer.set(0, 0, now_, 0, 0);
+        vm.expectRevert(EvleRiskPolicy.InvalidSource.selector);
+        policy.prices();
+        market.repay(borrower, 10e6);
+        require(market.debtOf(borrower) == 0);
     }
 
     function testZeroReserveDonationAndPausedWithdrawal() external {

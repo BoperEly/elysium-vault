@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Brand } from './Ui';
 import { VaultProducts } from './VaultProducts';
 import { hasTokenArtwork, TokenIcon } from './AssetIcons';
+import { xProfile } from './siteMetadata';
 import registry from './verified-assets.json';
 
 const showerAssets=registry.tokens.filter(token=>hasTokenArtwork(token.chainId,token.address));
@@ -88,7 +89,7 @@ export function Landing({ name, repo, readOnly, status }: {
       <Brand name={name}/><nav aria-label="Explore Erolend"><a href="/earn">Earn</a><a href="/borrow">Borrow</a><a href="/markets">Markets</a><a href="/docs">Docs</a></nav>
       <div className="landing-actions">
         {/* Monochrome brand marks from Simple Icons. */}
-        <a className="icon-button" href="https://x.com/erolend" target="_blank" rel="noopener noreferrer" aria-label="Erolend on X" title="Erolend on X">
+        <a className="icon-button" href={xProfile} target="_blank" rel="noopener noreferrer" aria-label="Erolend on X" title="Erolend on X">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/></svg>
         </a>
         <a className="icon-button" href={repo} target="_blank" rel="noopener noreferrer" aria-label="Erolend on GitHub" title="Erolend on GitHub">
@@ -113,6 +114,8 @@ export function Landing({ name, repo, readOnly, status }: {
         <div><h2>External market research</h2><p>Compare liquidity, indicative rates, and screening results from third-party venues.</p><a className="text-button" href="/markets">Browse market observations</a></div>
       </section>
     </main>
-    <footer className="marketing-width"><span>{name}</span><a href={repo}>Source code</a></footer>
+    <footer className="marketing-width"><span>{name}</span><div className="landing-footer-links">
+      <a href={xProfile} target="_blank" rel="noopener noreferrer">Erolend on X</a><a href={repo}>Source code</a>
+    </div></footer>
   </div>;
 }
