@@ -1,5 +1,13 @@
 # Deployment
 
+## Idle Vault V2 production
+
+[Idle Vault V2](https://erolend.xyz/fund) uses a verified Elysium Mainnet factory. The [production record](../deployments/idle-v2-production.json) contains the exact source commit, factory runtime fingerprint, creation and activation transactions, and Pages rollback target. The contracts have not been independently audited.
+
+To reproduce the production build, use the pinned toolchain, set the public build variables below, and set `VITE_IDLE_V2_RELEASE` to the JSON serialization of the record’s `release` object. Check the receipts and live factory with `contracts/script/prepare-idle-v2.mjs` using `EROLEND_IDLE_V2_DEPLOYMENT_TX` and `EROLEND_IDLE_V2_ACTIVATION_TX`. The separate legacy mainnet manifest remains locked.
+
+The V2 factory controls vault creation and entry for native HYPE and USDC. The administrator can pause entry. Each owner retains on-chain withdrawal rights during a pause or a Pages rollback. V2 disallows allocations and executor grants. Strategy-enabled custody needs a separate release and each owner must choose whether to transfer assets.
+
 ## Local fork
 
 Build with Foundry and run the loopback Anvil commands in the README. Use chain 31337. The deployment helper validates that the client is Anvil, confirms canonical asset code exists and funds only local addresses using Anvil RPC. It writes a local-only ignored manifest. Use `--fork-block-number <verified-block>` for reproducible forensic runs when the RPC supports that height.

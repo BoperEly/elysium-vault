@@ -1,0 +1,15 @@
+{
+  "chainId": 99901,
+  "administrator": "0x45162DABF8cEe402DC3d188FeEE048Ceff54106E",
+  "sourceCommit": "8aec10711bf4cde4ffb0582a0a49710315afeedc",
+  "independentlyAudited": false,
+  "release": {
+    "address": "0xA02a1665D7a6CE091D354E248f8a0E0C3b0Dc9DC",
+    "runtimeHash": "0x40ac343ce7301f1ed7224c4321aa1db1a19e7d0285b64e1217f62b5b67abf014",
+    "blockNumber": "17133429",
+    "deploymentTx": "0xd91005e3ae75bb30cdba798151f300c1888c19d846f0f0e9c1833d11a6f47c01",
+    "activationTx": "0x95698f3098da94ac7fa251c9cb36d60050173bb13df756867ccbaf84f76a3045"
+  },
+  "pagesDeployment": "https://eb8439b9.elysium-vault-5r9.pages.dev",
+  "previousPagesDeployment": "https://02f044b6.elysium-vault-5r9.pages.dev"
+}
