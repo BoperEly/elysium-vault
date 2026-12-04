@@ -17,7 +17,9 @@ export function verifiedObservation(value:unknown):value is Opportunity {
       !nullable(value=>typeof value==='boolean',row.oracleReadable)) return false;
   if (![row.supplied,row.borrowed,row.withdrawable,row.activeLiquidity,row.volume,row.accruedInterest,row.realizedBadDebt,row.gasPriceWei]
     .every(value=>nullable(atomicValue,value)) ||
-    ![row.utilizationBps,row.swaps,row.sampledSupplyAprBps].every(value=>nullable(integer,value))) return false;
+    ![row.utilizationBps,row.swaps,row.sampledSupplyAprBps].every(value=>nullable(integer,value)) ||
+    (row.sampledBorrowAprBps!==undefined&&!nullable(integer,row.sampledBorrowAprBps)) ||
+    (row.marketFeeBps!==undefined&&!nullable(value=>integer(value)&&value<=10_000,row.marketFeeBps))) return false;
   if (row.tokenBalances!==null && (!Array.isArray(row.tokenBalances) || row.tokenBalances.some(item=>!address(item?.token)||!atomicValue(item?.amount)))) return false;
   return row.fill===null || Boolean(row.fill && atomicValue(row.fill.input) && atomicValue(row.fill.output) &&
     integer(row.fill.slippageBps) && nullable(atomicValue,row.fill.gasUnits));

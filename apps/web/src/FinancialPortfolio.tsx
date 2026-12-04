@@ -40,7 +40,7 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
 
   async function review(event:FormEvent) {
     event.preventDefault();
-    if (!address||!rpc||!correctNetwork||working.current||pendingHash) return;
+    if (!import.meta.env.DEV||!local||!address||!rpc||!correctNetwork||working.current||pendingHash) return;
     working.current=true;
     setBusy(true);
     setMessage('');
@@ -96,18 +96,19 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
       {walletBalances.isError&&<button type="button" className="text-button" onClick={()=>void walletBalances.refetch()}>Retry balances</button>}
     </section>
     <section className="section-block">
-      <h2>Kinlend · {market.symbol} / USDC</h2>
-      {!local&&<label className="field">Kinlend market <select value={market.id} disabled={busy} onChange={event=>{
+      <h2>{market.symbol} / USDC position</h2>
+      {!local&&<label className="field">Lending market <select value={market.id} disabled={busy} onChange={event=>{
         setMarketId(event.target.value as Hex);
         setMessage('');
         setPreview(undefined);
       }}>
         {kinlendMarkets.map(item=><option key={item.id} value={item.id}>{item.symbol} / USDC</option>)}
       </select></label>}
-      {position.isPending?<Skeleton label="Reading Kinlend position…"/>:snapshot?<>
+      {position.isPending?<Skeleton label="Reading position…"/>:snapshot?<>
         <dl className="detail-grid">
           <dt>Supplied</dt><dd>{display(snapshot.supplyValue,6,'USDC')}</dd>
           <dt>Collateral</dt><dd>{display(snapshot.collateral,snapshot.collateralDecimals,market.symbol)}</dd>
+          <dt>Collateral value at the protocol price</dt><dd>{display(snapshot.collateralValue,6,'USDC')}</dd>
           <dt>Outstanding debt</dt><dd>{display(snapshot.debt,6,'USDC')}</dd>
           <dt>Debt interest since last protocol update</dt><dd>{display(snapshot.debtAccrued,6,'USDC')}</dd>
           <dt>Supply interest since last protocol update</dt><dd>{display(snapshot.supplyAccrued,6,'USDC')}</dd>
@@ -119,8 +120,8 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
         </dl>
         <p>Kinlend’s market oracle determines that protocol estimate. Independent pricing is unqualified. Observed at {new Date(Number(snapshot.observedAt)*1000).toLocaleString()}.</p>
       </>:<Empty title="Position unavailable" error><button type="button" className="text-button" onClick={()=>void position.refetch()}>Retry position</button></Empty>}
-      <p className="notice">{local?'Transactions use disposable local fork assets.':'Mainnet transaction execution requires separate release approval.'}</p>
-      {snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
+      <p>{local?'Transactions use disposable local fork assets.':'Lending positions are read-only while transaction flows are under review.'}</p>
+      {import.meta.env.DEV&&local&&snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
         <label className="field">Operation<select value={action} disabled={busy||Boolean(pendingHash)} onChange={event=>{setAction(event.target.value as KinlendAction);setAmount('');setMessage('');}}>
           {Object.entries(kinlendActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select></label>

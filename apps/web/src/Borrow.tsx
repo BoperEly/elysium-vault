@@ -26,8 +26,11 @@ function borrowMarket(row:Opportunity,maximumAge:number,now:number) {
   const available=current&&row.withdrawable!==null?BigInt(row.withdrawable):null;
   const liquidity=available===null?'—':formatUnits(available,loan.decimals)+' '+loan.symbol;
   const rate=pinned.borrowRatePerSecondWad;
-  const apr=rate===null?'—':percent((BigInt(rate)*31_536_000n*10_000n+500_000_000_000_000_000n)/1_000_000_000_000_000_000n);
-  return [{row,collateral,loan,pinned,available,liquidity,apr,current,lltv:formatUnits(BigInt(pinned.params.lltv),16)+'%'}];
+  const observedApr=current&&typeof row.sampledBorrowAprBps==='number'?percent(BigInt(row.sampledBorrowAprBps)):null;
+  const pastApr=rate===null?null:percent((BigInt(rate)*31_536_000n*10_000n+500_000_000_000_000_000n)/1_000_000_000_000_000_000n);
+  const apr=observedApr??pastApr;
+  const aprLabel=observedApr?'Observed':pastApr?'Historical':'';
+  return [{row,collateral,loan,pinned,available,liquidity,apr,aprLabel,current,lltv:formatUnits(BigInt(pinned.params.lltv),16)+'%'}];
 }
 
 type BorrowMarket=ReturnType<typeof borrowMarket>[number];
@@ -45,13 +48,14 @@ function BorrowDetails({market,onClose}:{market:BorrowMarket;onClose:()=>void}) 
     <dl className="detail-grid">
       <dt>Collateral</dt><dd>{collateral.name}</dd><dt>Borrow asset</dt><dd>{loan.name}</dd>
       <dt>Underlying protocol</dt><dd>Kinlend</dd><dt>Observed liquidity</dt><dd>{market.liquidity}</dd>
-      <dt>Historical borrow APR</dt><dd>{market.apr==='—'?'—':`${market.apr} · ${snapshotDate}`}</dd>
+      <dt>Borrow APR</dt><dd>{market.apr?`${market.apr} · ${market.aprLabel==='Historical'?snapshotDate:market.aprLabel}`:'Unavailable'}</dd>
+      <dt>Protocol share of interest</dt><dd>{market.current&&typeof row.marketFeeBps==='number'?percent(BigInt(row.marketFeeBps)):'Unavailable'}</dd>
       <dt>Liquidation LTV</dt><dd>{market.lltv}</dd><dt>Observed utilization</dt><dd>{market.current&&row.utilizationBps!==null?percent(BigInt(row.utilizationBps)):'—'}</dd>
       <dt>Independent pricing</dt><dd>Not qualified</dd><dt>Market oracle</dt><dd><code>{pinned.params.oracle}</code></dd>
       <dt>Market ID</dt><dd><code>{pinned.id}</code></dd>
     </dl>
     {!market.current&&<p>Current liquidity and utilization are unavailable because the latest observation could not be verified as fresh.</p>}
-    <p>The borrow APR is an annualized historical rate from a verified snapshot. The current rate can differ. A market may liquidate collateral when debt reaches its liquidation threshold.</p>
+    <p>Borrow APR is an annualized model rate from a market observation and can change. A market may liquidate collateral when debt reaches its liquidation threshold.</p>
     <p>{row.liquidationRisk}</p>
     <p>Personal vault assets are separate from these markets. Erolend does not route collateral or borrow assets.</p>
     <div className="action-strip">{source&&<a className="text-button" href={source} target="_blank" rel="noreferrer">Deployment source</a>}
@@ -71,8 +75,8 @@ export function Borrow() {
     .toLowerCase().includes(query.trim().toLowerCase())&&(!liquidOnly||(available!==null&&available>0n)));
   const market=markets.find(({row})=>row.id===selected);
   return <section className="borrow-content" aria-label="Borrow markets">
-    <p className="notice" role="note"><strong>Read-only markets.</strong> Borrowing and collateral transactions are currently unavailable.</p>
-    <a className="text-button" href="/portfolio">View your Kinlend position</a>
+    <p className="notice" role="note">Borrowing requires independent pricing review. Mainnet collateral and repayment actions require a separate release.</p>
+    <a className="text-button" href="/portfolio">View your positions</a>
     <div className="market-toolbar borrow-toolbar">
       <label className="input-with-icon"><Search aria-hidden="true"/><input type="search" aria-label="Search borrow markets" placeholder="Search assets" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <label className="check"><input type="checkbox" checked={liquidOnly} onChange={event=>setLiquidOnly(event.target.checked)}/> With observed liquidity</label>
@@ -82,15 +86,15 @@ export function Borrow() {
     </Empty>:displayed.length===0?<Empty title="No matching borrow markets"/>:
       <div className="table-frame"><table className="borrow-table" aria-label="Verified borrow markets">
         <thead><tr><th scope="col">Collateral</th><th scope="col" className="borrow-loan">Borrow asset</th><th scope="col">Available liquidity</th>
-          <th scope="col" className="borrow-apr" title={`Snapshot from ${snapshotDate}`}>Borrow APR <small>Historical</small></th><th scope="col">LLTV</th><th scope="col" className="borrow-status">Market status</th><th scope="col" aria-label="Market details"/></tr></thead>
+          <th scope="col" className="borrow-apr">Borrow APR</th><th scope="col">LLTV</th><th scope="col" className="borrow-status">Market status</th><th scope="col" aria-label="Market details"/></tr></thead>
         <tbody>{displayed.map(item=><tr key={item.row.id}>
           <th scope="row"><Asset token={item.collateral}/><small className="borrow-mobile-loan">Borrow {item.loan.symbol}</small></th><td className="borrow-loan"><Asset token={item.loan}/></td>
-          <td className="borrow-liquidity">{item.liquidity}</td><td className="borrow-apr">{item.apr}</td><td>{item.lltv}</td>
-          <td className="borrow-status"><Status>{item.available===null?'Unavailable':item.available>0n?'Observed':'No liquidity'}</Status></td>
+          <td className="borrow-liquidity">{item.liquidity}</td><td className="borrow-apr">{item.apr??'—'} {item.aprLabel&&<small>{item.aprLabel}</small>}</td><td>{item.lltv}</td>
+          <td className="borrow-status"><Status>{item.available===null?'Data unavailable':item.available>0n?'Liquidity observed':'No liquidity'}</Status></td>
           <td><button type="button" className="text-button" aria-label={`Details for ${item.collateral.symbol} / ${item.loan.symbol}`} onClick={()=>setSelected(item.row.id)}>Details</button></td>
         </tr>)}</tbody>
       </table></div>}
-    {markets.length>0&&<p className="market-footer">Liquidity comes from external markets. Borrow APR is from {snapshotDate}. A dash indicates unavailable data.</p>}
+    {markets.length>0&&<p className="market-footer">Liquidity comes from external markets. Historical rates use the {snapshotDate} observation. A dash indicates unavailable data.</p>}
     {market&&<BorrowDetails market={market} onClose={()=>setSelected(undefined)}/>}
   </section>;
 }

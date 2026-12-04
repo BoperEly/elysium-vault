@@ -425,11 +425,6 @@ export function App() {
   let body:ReactNode;
   if (route==='earn') {
     body=<div className="earn-content">
-      <section className="earn-access" aria-label="Mainnet availability">
-        <div><small>Access</small><strong>Mainnet read-only</strong></div>
-        <div><small>Vault deposits</small><strong>Closed</strong></div>
-        <div><small>Strategy allocation</small><strong>Disabled</strong></div>
-      </section>
       <VaultProducts showLink/>
       {testnetMode?<Empty title="Market research is available on Mainnet"/>:
         <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery embedded/></Suspense>}

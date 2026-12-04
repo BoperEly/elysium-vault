@@ -147,8 +147,8 @@ export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
           <label className="input-with-icon"><Search aria-hidden="true"/><input aria-label="Search markets" placeholder="Search assets or venues" value={search} onChange={event=>setSearch(event.target.value)}/></label>
         </div>
         <details className="screening-controls"><summary>Screening filters</summary><div className="market-toolbar">
-          <select aria-label="Eligibility filter" value={eligibility} onChange={event=>setEligibility(event.target.value)}>
-            <option value="">All eligibility</option>{statuses.map(status=><option key={status}>{status}</option>)}</select>
+          <select aria-label="Market status filter" value={eligibility} onChange={event=>setEligibility(event.target.value)}>
+            <option value="">All market statuses</option>{statuses.map(status=><option key={status}>{status}</option>)}</select>
           <select aria-label="Compare allocation size" value={allocation} onChange={event=>setAllocation(event.currentTarget.value)}>
             <option value="">Screening size · {amount(base.toString())}</option>
             {[25,100,500,1000].filter(size=>BigInt(size)*1_000_000n!==base).map(size=><option key={size} value={String(BigInt(size)*1_000_000n)}>{size} USDC</option>)}
@@ -158,7 +158,7 @@ export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
           {visibleColumns.map(({key,label,style})=><th key={key} className={style} scope="col" aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):undefined}>
             <button type="button" onClick={()=>setSort({key,ascending:sort.key===key?!sort.ascending:key==='market'})}>
               {label}{sort.key===key&&(sort.ascending?<ArrowUp aria-hidden="true"/>:<ArrowDown aria-hidden="true"/>)}</button></th>)}
-          <th scope="col" className="market-status">Eligibility</th></tr></thead>
+          <th scope="col" className="market-status">Strategy status</th></tr></thead>
           <tbody ref={tableBody}>{rows.map(({m,name,tokens,stale,status})=>{
             const observed=new Date(m.timestamp*1000);
             const age=formatObservationAge(m.timestamp,now);
@@ -208,7 +208,7 @@ function MarketDetails({m,name,tokens,screen,status,policy,onClose}:{m:Opportuni
       <p>{kindLabel(m.kind)} · Observed {new Date(m.timestamp*1000).toLocaleString()}</p>
       {source&&<a className="text-button" href={source} target="_blank" rel="noreferrer">Deployment and data source</a>}
     </div>
-    <h3>Eligibility evidence</h3><p className="screen-outcome">Screening result <strong>{screen.status}</strong></p>
+    <h3>Strategy review</h3><p className="screen-outcome">Screening result <strong>{screen.status}</strong></p>
     <ul className="risk-reasons">{[...thresholds,...screen.reasons].map(reason=><li key={reason}>{reason}</li>)}</ul>
     <dl>{m.kind==='lending'?<>
       <dt>Market supplied</dt><dd>{amount(m.supplied)}</dd><dt>Market borrowed</dt><dd>{amount(m.borrowed)}</dd>
