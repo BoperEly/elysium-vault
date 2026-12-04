@@ -2,10 +2,26 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionData, erc20Abi, getAddress, keccak256, parseAbiParameters,
   toHex, type Address, type Hex, type PublicClient, type WalletClient } from 'viem';
 import dependencies from '../deployments/kinlend-dependencies.json';
-import { kinlend, kinlendMarkets, readKinlendPosition } from '../packages/sdk/src/kinlend';
+import { kinlend, kinlendAnnualizedRates, kinlendMarkets, readKinlendPosition } from '../packages/sdk/src/kinlend';
 import { assertKinlendPreview, confirmKinlendMainnet, getKinlendRelease, kinlendExecutionLimit, kinlendOperations,
   prepareKinlendMainnet, sendKinlendMainnet } from '../packages/sdk/src/kinlend-execution';
 import { assessKinlendIndependentPrice } from '../packages/sdk/src/kinlend-pricing';
+import { realizedStrategyPnl } from '../packages/sdk/src/strategy-accounting';
+
+test('annualizes the observed model rate after utilization and fees without inventing an empty-market APR',()=>{
+  const rate=3_170_979_199n;
+  expect(kinlendAnnualizedRates(rate,10_000n,0n,0n)?.supplyAprBps).toBe(0n);
+  expect(kinlendAnnualizedRates(rate,10_000n,5_000n,100_000_000_000_000_000n)).toEqual({
+    borrowAprBps:1000n,supplyAprBps:450n,
+  });
+  expect(kinlendAnnualizedRates(rate,0n,0n,0n)).toBeNull();
+  expect(kinlendAnnualizedRates(null,100n,0n,0n)).toBeNull();
+});
+
+test('realized strategy P&L retains both partial-exit gains and losses',()=>{
+  expect(realizedStrategyPnl([{proceeds:900n,cost:700n},{proceeds:50n,cost:200n}])).toBe(50n);
+  expect(realizedStrategyPnl([{proceeds:0n,cost:77n}])).toBe(-77n);
+});
 
 const {approvalRows}=vi.hoisted(()=>({approvalRows:[] as unknown[]}));
 vi.mock('../deployments/kinlend-operation-approvals.json',()=>({default:approvalRows}));

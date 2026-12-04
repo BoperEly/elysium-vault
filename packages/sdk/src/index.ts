@@ -7,6 +7,7 @@ export { checkKinlendDraft, kinlend, kinlendActions, kinlendMarkets, kinlendUses
 export { confirmKinlendMainnet, getKinlendRelease, hasKinlendMainnetRelease, kinlendOperations, prepareKinlendMainnet,
   readKinlendExecutionLimit, sendKinlendMainnet, type KinlendOperation } from './kinlend-execution';
 export { assessKinlendIndependentPrice } from './kinlend-pricing';
+export { readStrategyAccounting } from './strategy-accounting';
 
 export async function readVault(rpc: PublicClient, factory: Address, owner: Address, asset: VaultAsset) {
   const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });

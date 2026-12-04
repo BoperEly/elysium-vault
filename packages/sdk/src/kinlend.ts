@@ -24,6 +24,11 @@ const abi = parseAbi([
   'function withdrawCollateral(Params,uint256,address,address)',
 ]);
 const oracleAbi = parseAbi(['function price() view returns(uint256)']);
+const rateAbi = parseAbi([
+  'struct Params { address loanToken; address collateralToken; address oracle; address irm; uint256 lltv; }',
+  'struct Market { uint128 totalSupplyAssets; uint128 totalSupplyShares; uint128 totalBorrowAssets; uint128 totalBorrowShares; uint128 lastUpdate; uint128 fee; }',
+  'function borrowRateView(Params,Market) view returns(uint256)',
+]);
 const multicallAbi = parseAbi(['function aggregate3((address target,bool allowFailure,bytes callData)[] calls) payable returns((bool success,bytes returnData)[])']);
 const multicall = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const usdcBeacon = '0x659f40efd07d70224b7ac61e4721f6f3e11b625e';
@@ -46,6 +51,12 @@ const oracleScale = 10n ** 36n;
 const wad = 10n ** 18n;
 const divUp = (value: bigint, divisor: bigint) => (value + divisor - 1n) / divisor;
 const lesser = (a: bigint, b: bigint) => a < b ? a : b;
+
+export function kinlendAnnualizedRates(rate:bigint|null, supply:bigint, debt:bigint, fee:bigint) {
+  if (rate===null||supply<=0n||debt<0n||debt>supply||fee<0n||fee>wad) return null;
+  const annual=rate*31_536_000n;
+  return {borrowAprBps:annual*10_000n/wad,supplyAprBps:annual*debt*(wad-fee)*10_000n/(supply*wad*wad)};
+}
 
 export async function verifyKinlendCode(rpc: PublicClient, blockNumber: bigint, dependencies: readonly (readonly [Address,string])[]) {
   await Promise.all(dependencies.map(async ([address,hash]) => {
@@ -107,7 +118,7 @@ export async function readKinlendPosition(rpc: PublicClient, owner: Address, exp
   if (!result.data) throw Error('Kinlend did not return a position.');
   const [before,,after,position,cash,oracle] = decodeFunctionResult({abi:multicallAbi,functionName:'aggregate3',data:result.data});
   const [grossSupply,grossShares,grossDebt,debtShares] = decodeFunctionResult({abi,functionName:'market',data:after.returnData});
-  const [storedSupply,storedShares,storedDebt,storedDebtShares] = decodeFunctionResult({abi,functionName:'market',data:before.returnData});
+  const [storedSupply,storedShares,storedDebt,storedDebtShares,lastUpdate,fee] = decodeFunctionResult({abi,functionName:'market',data:before.returnData});
   const [suppliedShares,borrowedShares,collateral] = decodeFunctionResult({abi,functionName:'position',data:position.returnData});
   const sharedCash = decodeFunctionResult({abi:erc20Abi,functionName:'balanceOf',data:cash.returnData});
   if (grossDebt > grossSupply || storedShares > grossShares || debtShares !== storedDebtShares ||
@@ -122,8 +133,11 @@ export async function readKinlendPosition(rpc: PublicClient, owner: Address, exp
   const borrowCapacity = liquidationDebt === null ? null : lesser(availableLiquidity,liquidationDebt>debt?liquidationDebt-debt:0n);
   const minimumCollateral = debt===0n ? 0n : marketPrice && params.lltv>0n ? divUp(divUp(debt*wad,params.lltv)*oracleScale,marketPrice) : null;
   const withdrawableCollateral = minimumCollateral === null ? null : collateral>minimumCollateral?collateral-minimumCollateral:0n;
+  const rate=includePrice&&grossSupply>0n ? await rpc.readContract({address:params.irm,abi:rateAbi,functionName:'borrowRateView',
+    args:[params,{totalSupplyAssets:storedSupply,totalSupplyShares:storedShares,totalBorrowAssets:storedDebt,
+      totalBorrowShares:storedDebtShares,lastUpdate,fee}],...at}).catch(()=>null) : null;
   return {owner, blockNumber:block.number, blockHash:block.hash, observedAt:block.timestamp, supplyValue, suppliedShares, borrowedShares, debt, collateral, collateralDecimals,
-    grossSupply, grossShares, grossDebt, debtShares, sharedCash,
+    grossSupply, grossShares, grossDebt, debtShares, sharedCash, rates:kinlendAnnualizedRates(rate,grossSupply,grossDebt,fee),
     availableLiquidity, debtAccrued:debt-debtBefore, supplyAccrued:supplyValue-suppliedShares*(storedSupply+1n)/(storedShares+1_000_000n),
     collateralValue, ltvBps:collateralValue ? divUp(debt*10_000n,collateralValue):null,
     liquidationDebt, borrowCapacity, withdrawableCollateral, liquidationEligible:liquidationDebt === null ? null : debt>liquidationDebt};

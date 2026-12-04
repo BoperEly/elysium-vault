@@ -137,6 +137,8 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
           <dt>Debt interest since last protocol update</dt><dd>{display(snapshot.debtAccrued,6,'USDC')}</dd>
           <dt>Supply interest since last protocol update</dt><dd>{display(snapshot.supplyAccrued,6,'USDC')}</dd>
           <dt>Market liquidity</dt><dd>{display(snapshot.availableLiquidity,6,'USDC')}</dd>
+          <dt>Supply APR at observed utilization</dt><dd>{snapshot.rates?formatUnits(snapshot.rates.supplyAprBps,2)+'%':'Unavailable'}</dd>
+          <dt>Model borrow APR</dt><dd>{snapshot.rates?formatUnits(snapshot.rates.borrowAprBps,2)+'%':'Unavailable'}</dd>
           <dt>LTV at the protocol price</dt><dd>{snapshot.ltvBps===null?'Unavailable':`${formatUnits(snapshot.ltvBps,2)}%`}</dd>
           <dt>Market liquidation threshold</dt><dd>{formatUnits(market.params.lltv,16)}%</dd>
           <dt>Debt limit at that threshold</dt><dd>{display(snapshot.liquidationDebt,6,'USDC')}</dd>
