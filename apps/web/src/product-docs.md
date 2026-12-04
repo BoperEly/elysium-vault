@@ -43,7 +43,7 @@ Erolend does not promise fixed returns, guaranteed profits, or risk-free financi
 
 ### Current availability
 
-Idle Vault V2 supports HYPE and USDC deposits and owner withdrawals on Elysium Mainnet. The Erolend Virtual Liquidity Engine (EVLE) is deployed with supply and borrowing closed. Automated strategy execution remains disabled.
+Idle Vault V2 supports HYPE and USDC deposits and owner withdrawals on Elysium Mainnet. Supply and borrowing in Erolend Market are coming soon. Automated strategy execution remains disabled.
 
 ## How Erolend Works
 
@@ -63,11 +63,11 @@ The discovery system reads available blockchain and protocol data to identify le
 
 **Native lending market**
 
-EVLE is Erolend’s own USDC lending market with WHYPE collateral. Lender shares account for real USDC and borrower debt. The virtual reserve affects the rate model only. New borrowing is limited by actual cash, collateral value, real utilization, and stressed liquidation capacity. Activation requires two independent price sources, authenticated sequencer status, and a qualified liquidation route.
+Erolend Market is the native USDC lending market on Elysium. Borrowers will be able to use WHYPE as collateral when market access opens. Rates may change, and collateral can be liquidated if a position becomes unhealthy.
 
 **Personal vault infrastructure**
 
-Idle Vault V2 is separate from EVLE. Each vault isolates assets and gives its owner control of withdrawals. The lending rollout does not move existing vault or legacy lending balances.
+Idle Vault V2 is separate from Erolend Market. Each vault isolates assets and gives its owner control of withdrawals. The lending rollout does not move existing vault or legacy lending balances.
 
 **Strategy infrastructure**
 
@@ -91,7 +91,7 @@ To begin:
 4. Review the available asset information and market details.
 5. Read the relevant risks before considering any future transaction.
 
-Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio shows your supplied USDC, WHYPE collateral, and outstanding debt in EVLE. Open [legacy positions](https://erolend.xyz/portfolio?lending=legacy) for supported Kinlend positions and wallet balances. Switch accounts in your wallet to view a different account, or select **Disconnect** to end the connection.
+Use **Connect wallet** with a compatible injected wallet and switch to Elysium Mainnet. Portfolio shows your supplied USDC, WHYPE collateral, and outstanding debt in Erolend Market. Open [legacy positions](https://erolend.xyz/portfolio?lending=legacy) for supported Kinlend positions and wallet balances. Switch accounts in your wallet to view a different account, or select **Disconnect** to end the connection.
 
 Wallet connection allows the application to access the public wallet address and supported wallet information. Connecting a wallet does not itself transfer assets.
 
@@ -127,7 +127,7 @@ Erolend separates market discovery from financial execution.
 
 **Not currently enabled for public financial use**
 
-- EVLE supply and borrowing.
+- Erolend Market supply and borrowing.
 - Live vault strategy allocation.
 - Borrowing and repayment execution through Erolend.
 - Autonomous rebalancing.
@@ -142,7 +142,7 @@ Availability may change only after the relevant release requirements are satisfi
 
 ## Earn
 
-Earn is where Erolend will offer direct USDC supply to EVLE after activation. Idle Vault V2 holds HYPE and USDC separately, and strategy allocation requires its own release review.
+Earn is where Erolend will offer direct USDC supply to Erolend Market after activation. Idle Vault V2 holds HYPE and USDC separately, and strategy allocation requires its own release review.
 
 ### How earning works
 
@@ -190,7 +190,7 @@ Future vault withdrawals may be limited by available idle assets, strategy redem
 
 Erolend does not guarantee instant withdrawals from every external financial position.
 
-Direct EVLE supply and automated strategy allocation are closed. Idle Vault V2 deposits and owner withdrawals are available.
+Direct Erolend Market supply and automated strategy allocation are closed. Idle Vault V2 deposits and owner withdrawals are available.
 
 ## Borrow
 
@@ -246,9 +246,9 @@ Users must account for applicable interest, transaction costs, and underlying pr
 
 ### Is borrowing available now?
 
-EVLE will support USDC borrowing and repayment with WHYPE collateral once its risk infrastructure qualifies. The protocol charges a 10% fee on interest actually paid. An unhealthy position may be liquidated. Prices, rates, and available liquidity can change between review and execution.
+Erolend Market will support USDC borrowing and repayment with WHYPE collateral once its risk infrastructure qualifies. The protocol charges a 10% fee on interest actually paid. An unhealthy position may be liquidated. Prices, rates, and available liquidity can change between review and execution.
 
-EVLE is the primary market in Earn, Borrow, Markets, Portfolio, and Activity. Supply and borrowing remain closed while pricing, sequencer health, and stressed liquidation depth are qualified. Legacy Kinlend positions have a separate Portfolio view.
+Erolend Market is the primary market in Earn, Borrow, Markets, Portfolio, and Activity. Supply and borrowing are coming soon. Legacy Kinlend positions have a separate Portfolio view.
 
 Borrowing is separate from the personal vault product. Erolend does not automatically borrow against a user's vault assets.
 
@@ -499,7 +499,7 @@ Costs associated with swaps, slippage, strategy entry, redemption, and other fin
 
 **Erolend fees**
 
-EVLE allocates 10% of borrower interest actually paid to the protocol. Idle Vault V2 has no performance fee, and EVLE borrowing is currently closed.
+Erolend Market allocates 10% of borrower interest actually paid to the protocol. Idle Vault V2 has no performance fee, and Erolend Market borrowing is currently closed.
 
 # Risk and security
 

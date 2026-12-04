@@ -432,11 +432,13 @@ export function App() {
   };
   const idleVaultPanel=<IdleVaultV2 key={address} address={address} rpc={rpc} wallet={wallet.data}
     correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)}/>;
+  const nativeMarketPanel=<Evle key={route+address} route={route} address={address} rpc={rpc} wallet={wallet.data}
+    correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)}/>;
   let body:ReactNode;
   if (route==='earn') {
     body=<div className="earn-content">
       <VaultProducts showLink/>
-      {nativePrimary?null:testnetMode?<Empty title="Market research is available on Mainnet"/>:
+      {nativePrimary?nativeMarketPanel:testnetMode?<Empty title="Market research is available on Mainnet"/>:
         <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery embedded hideKinlend={!showLegacy}/></Suspense>}
     </div>;
   } else if (route==='explore' && betaMode) {
@@ -450,7 +452,7 @@ export function App() {
     body=<Suspense fallback={<Skeleton label="Loading portfolio…"/>}>
       {showLegacy?<FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local={false}
         correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>:
-        <a className="text-button" href="/portfolio?lending=legacy">View existing external lending positions</a>}
+        <a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a>}
       {nativePrimary&&legacyLending&&<a className="text-button" href="/portfolio">Back to Erolend positions</a>}
       {idleRelease?idleVaultPanel:<p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>}
     </Suspense>;
@@ -519,13 +521,13 @@ export function App() {
       </form><a className="text-button" href="/activity">Transaction history</a>
     </section>;
   } else if (route==='borrow') {
-    body=nativePrimary?<a className="text-button" href="/portfolio?lending=legacy">View legacy lending positions</a>:
+    body=nativePrimary?<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a>:
       testnetMode?<Empty title="Borrow market research is available on Mainnet"/>:
       <Suspense fallback={<Skeleton label="Loading borrowing markets…"/>}><Borrow/></Suspense>;
   } else if ((route==='markets'||route==='strategies')&&testnetMode) {
     body=<Empty title="Strategies are unavailable on Testnet">Verified deposits remain idle.</Empty>;
   } else if (route==='markets') {
-    body=nativePrimary?<a className="text-button" href="/portfolio?lending=legacy">View legacy lending positions</a>:
+    body=nativePrimary?<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a>:
       <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery/></Suspense>;
   } else if (route==='strategies') {
     body=<div className="public-overview"><section className="overview-note"><h2>Vault strategy eligibility</h2>
@@ -590,9 +592,7 @@ export function App() {
       {route==='borrow'&&<p>{nativePrimary?'View the native USDC market and WHYPE collateral requirements.':'Compare observed borrowing liquidity, collateral requirements, and historical rates.'}</p>}
     </div>}
     {releaseNotice}{status}
-    {betaMode&&['earn','borrow','markets','portfolio','history'].includes(route)&&!(route==='portfolio'&&legacyLending)&&
-      <Evle key={route+address} route={route} address={address} rpc={rpc} wallet={wallet.data} correctNetwork={!wrongNetwork}
-        connect={()=>setConnectOpen(true)}/>}
+    {nativePrimary&&['borrow','markets','portfolio','history'].includes(route)&&!(route==='portfolio'&&legacyLending)&&nativeMarketPanel}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}
     </section>}

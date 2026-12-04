@@ -103,6 +103,21 @@ kbd { border: 1px solid var(--border); padding: 1px 4px; border-radius: 4px; fon
 .page-heading h1 { font: 500 clamp(38px,5vw,55px)/1.1 var(--display); letter-spacing: -.035em; }
 .earn-heading p { margin-top: 9px; max-width: 570px; font-size: 16px; }
 .earn-content { display: grid; gap: 32px; }
+.native-market { margin-bottom: 18px; }
+.earn-content .native-market { margin-bottom: 0; }
+.native-market .market-intro { margin-bottom: 14px; }
+.native-market .market-intro > .status { white-space: nowrap; }
+.native-market .table-frame :is(th,td) { padding: 12px; white-space: nowrap; }
+.native-market .native-supply-table { table-layout: auto; }
+.native-market .table-frame td:last-child { text-align: right; }
+.native-market-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.native-market-actions .button { min-height: 36px; }
+.native-legacy-link { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+@media (max-width: 690px) {
+  .native-market .table-frame :is(th,td) { padding: 8px; }
+  .native-market-actions { flex-direction: column-reverse; align-items: flex-end; gap: 2px; }
+  .native-market-actions .button { padding-inline: 9px; }
+}
 .earn-access { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 22px; background: var(--secondary-surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 22px; }
 .earn-access div { display: grid; gap: 4px; }
 .earn-access strong { font-size: 16px; font-weight: 720; }
