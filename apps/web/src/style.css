@@ -103,6 +103,10 @@ kbd { border: 1px solid var(--border); padding: 1px 4px; border-radius: 4px; fon
 .page-heading h1 { font: 500 clamp(38px,5vw,55px)/1.1 var(--display); letter-spacing: -.035em; }
 .earn-heading p { margin-top: 9px; max-width: 570px; font-size: 16px; }
 .earn-content { display: grid; gap: 32px; }
+.market-catalog { display: grid; gap: 20px; margin-bottom: 14px; }
+.market-catalog .native-market { margin-bottom: 0; }
+.catalog-table .catalog-supplied { text-align: right; }
+@media (max-width: 690px) { .catalog-table .catalog-supplied { display: none; } }
 .native-market { margin-bottom: 18px; }
 .earn-content .native-market { margin-bottom: 0; }
 .native-market .market-intro { margin-bottom: 14px; }

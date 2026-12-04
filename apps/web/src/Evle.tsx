@@ -21,7 +21,7 @@ function configured(raw:string|undefined):EvleRelease|undefined {
 }
 export const evleRelease=configured(import.meta.env.VITE_EVLE_DEPLOYMENT);
 export const devEvleRelease=import.meta.env.DEV&&import.meta.env.VITE_EVLE_ADMIN==='1'&&window.location.hostname==='127.0.0.1';
-type Props={route:string;address?:Address;rpc?:PublicClient;wallet?:WalletClient;correctNetwork:boolean;connect:()=>void};
+type Props={route:string;address?:Address;rpc?:PublicClient;wallet?:WalletClient;correctNetwork:boolean;connect:()=>void;catalog?:boolean};
 type Quote=Awaited<ReturnType<typeof prepareEvle>>;
 type Pending={hash:Hex;quote:Quote};
 const pendingByAccount=new Map<Address,Pending>();
@@ -36,7 +36,7 @@ function MarketAsset({collateral=false}:{collateral?:boolean}) {
     address={collateral?deployment.collateralAsset:deployment.loanAsset}/>{collateral?'WHYPE':'USDC'}</span>;
 }
 
-export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
+export function Evle({route,address,rpc,wallet,correctNetwork,connect,catalog=false}:Props) {
   const release=evleRelease;
   const [operation,setOperation]=useState<EvleAction>(route==='borrow'?'borrow':'supply');
   const [amount,setAmount]=useState('');
@@ -153,14 +153,14 @@ export function Evle({route,address,rpc,wallet,correctNetwork,connect}:Props) {
           <td>{address&&state?formatUnits(state.collateral,18)+' WHYPE':'—'}</td><td>{address&&state?usdc(state.owed):'—'}</td>
           <td><button className="text-button" onClick={address?openDetails:connect}>{address?'Details':'Connect wallet'}</button></td></tr></tbody></table></div>:
       <>
-        <div className="market-toolbar borrow-toolbar">
+        {!catalog&&<div className="market-toolbar borrow-toolbar">
           <label className="input-with-icon"><Search aria-hidden="true"/><input type="search" aria-label={borrowing?'Search borrow markets':'Search markets'}
             placeholder="Search assets" value={search} onChange={event=>setSearch(event.target.value)}/></label>
           <select aria-label="Market status filter" value={filter} onChange={event=>setFilter(event.target.value)}>
             <option value="">All markets</option><option value="open">Open</option><option value="soon">Coming soon</option>
             {borrowing&&<option value="liquid">With liquidity</option>}
           </select>
-        </div>
+        </div>}
         {matches?<div className="table-frame" tabIndex={0} aria-label={borrowing?'Borrow market table':'Supply market table'}>
           <table className={borrowing?'borrow-table native-borrow-table':'market-table native-supply-table'} aria-label={borrowing?'Borrow markets':'Supply markets'}>
             <thead><tr>{borrowing?<><th scope="col">Collateral</th><th scope="col" className="borrow-loan">Borrow asset</th><th scope="col" className="borrow-apr">Borrow APR</th>

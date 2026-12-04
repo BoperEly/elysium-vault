@@ -23,6 +23,22 @@ const FinancialPortfolio=lazy(()=>import('./FinancialPortfolio').then(m=>({defau
 const IdleVaultV2=lazy(()=>import('./IdleVaultV2').then(m=>({default:m.IdleVaultV2})));
 const IdleV2Admin=lazy(()=>import('./IdleV2Admin').then(m=>({default:m.IdleV2Admin})));
 
+function MarketCatalog({route,native}:{route:string;native:ReactNode}) {
+  const [category,setCategory]=useState('all');
+  const borrowing=route==='borrow';
+  const tabs=[['all','All markets'],['native','Native Erolend'],['lending','External lending'],
+    ...(!borrowing?[['liquidity','Discovery only']]:[])];
+  return <div className="market-catalog">
+    <div className="market-filters" role="group" aria-label="Market catalog">
+      {tabs.map(([value,label])=><button key={value} type="button" aria-pressed={category===value} onClick={()=>setCategory(value)}>{label}</button>)}
+    </div>
+    {(category==='all'||category==='native')&&native}
+    {category!=='native'&&<Suspense fallback={<Skeleton label="Loading market catalog…"/>}>
+      {borrowing?<Borrow catalog/>:<YieldDiscovery embedded catalog scope={category==='all'?'':category}/>}
+    </Suspense>}
+  </div>;
+}
+
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
   : import.meta.env.VITE_MODE === 'testnet' ? 'testnet' : 'beta';
@@ -433,12 +449,13 @@ export function App() {
   const idleVaultPanel=<IdleVaultV2 key={address} address={address} rpc={rpc} wallet={wallet.data}
     correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)}/>;
   const nativeMarketPanel=<Evle key={route+address} route={route} address={address} rpc={rpc} wallet={wallet.data}
-    correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)}/>;
+    correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)} catalog={['earn','borrow','markets'].includes(route)}/>;
+  const marketCatalog=<MarketCatalog key={route} route={route} native={nativeMarketPanel}/>;
   let body:ReactNode;
   if (route==='earn') {
     body=<div className="earn-content">
       <VaultProducts showLink/>
-      {nativePrimary?nativeMarketPanel:testnetMode?<Empty title="Market research is available on Mainnet"/>:
+      {nativePrimary?marketCatalog:testnetMode?<Empty title="Market research is available on Mainnet"/>:
         <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery embedded hideKinlend={!showLegacy}/></Suspense>}
     </div>;
   } else if (route==='explore' && betaMode) {
@@ -521,13 +538,13 @@ export function App() {
       </form><a className="text-button" href="/activity">Transaction history</a>
     </section>;
   } else if (route==='borrow') {
-    body=nativePrimary?<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a>:
+    body=nativePrimary?<>{marketCatalog}<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a></>:
       testnetMode?<Empty title="Borrow market research is available on Mainnet"/>:
       <Suspense fallback={<Skeleton label="Loading borrowing markets…"/>}><Borrow/></Suspense>;
   } else if ((route==='markets'||route==='strategies')&&testnetMode) {
     body=<Empty title="Strategies are unavailable on Testnet">Verified deposits remain idle.</Empty>;
   } else if (route==='markets') {
-    body=nativePrimary?<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a>:
+    body=nativePrimary?<>{marketCatalog}<a className="text-button native-legacy-link" href="/portfolio?lending=legacy">Legacy positions</a></>:
       <Suspense fallback={<Skeleton label="Loading market evidence…"/>}><YieldDiscovery/></Suspense>;
   } else if (route==='strategies') {
     body=<div className="public-overview"><section className="overview-note"><h2>Vault strategy eligibility</h2>
@@ -592,7 +609,7 @@ export function App() {
       {route==='borrow'&&<p>{nativePrimary?'View the native USDC market and WHYPE collateral requirements.':'Compare observed borrowing liquidity, collateral requirements, and historical rates.'}</p>}
     </div>}
     {releaseNotice}{status}
-    {nativePrimary&&['borrow','markets','portfolio','history'].includes(route)&&!(route==='portfolio'&&legacyLending)&&nativeMarketPanel}
+    {nativePrimary&&['portfolio','history'].includes(route)&&!(route==='portfolio'&&legacyLending)&&nativeMarketPanel}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}
     </section>}
