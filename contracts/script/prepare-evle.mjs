@@ -3,6 +3,11 @@ import { createPublicClient, encodeDeployData, encodeFunctionData, erc20Abi, for
   getContractAddress, http, keccak256, parseAbi, parseEther, zeroAddress } from 'viem';
 
 const load=async path=>JSON.parse(await readFile(new URL(path,import.meta.url)));
+const existing=await load('../../deployments/evle-mainnet.json').catch(error=>{
+  if (error.code==='ENOENT') return null;
+  throw error;
+});
+if (existing?.deploymentTx) throw Error('EVLE already deployed. Use the confirmed deployment record.');
 const [network,assetEvidence,artifact]=await Promise.all([
   load('../../deployments/mainnet.json'),load('../../deployments/kinlend-dependencies.json'),
   load('../../out/EvleMarket.sol/EvleMarket.json'),

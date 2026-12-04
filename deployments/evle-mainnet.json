@@ -1,0 +1,37 @@
+{
+  "chainId": 99901,
+  "sourceCommit": "5d3889197aee750d8a8f43ad1e50d541ef037ac1",
+  "deploymentTx": "0xb9f592b7b3e83fc2ebcd7d2d32da38deee0915c04c000199894d27663cca2880",
+  "address": "0xDE13D0410daB196c2E9355481a911395cfb7e8d5",
+  "blockNumber": "17157528",
+  "blockHash": "0x88e79d61c2245d20c8933947adf70bc9bf7ddbec4597e1ec1a18e54dbe21cc75",
+  "runtimeHash": "0xd0c11425a9fb7e17b1d0fe55469fe4b53b9978ad806f2efb609114c53b2bf933",
+  "administrator": "0x45162DABF8cEe402DC3d188FeEE048Ceff54106E",
+  "feeRecipient": "0x45162DABF8cEe402DC3d188FeEE048Ceff54106E",
+  "loanAsset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+  "collateralAsset": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+  "gasUsed": "2422415",
+  "deploymentFeeWei": "1453739689800000",
+  "parameters": {
+    "virtualReserveMicroUSDC": "10000000000",
+    "supplyCapMicroUSDC": "10000000000",
+    "marketDebtCapMicroUSDC": "250000000",
+    "accountDebtCapMicroUSDC": "25000000",
+    "minimumDebtMicroUSDC": "1000000",
+    "maxUtilizationBps": 7000,
+    "borrowLtvBps": 5000,
+    "liquidationLtvBps": 6500,
+    "liquidationBonusBps": 500,
+    "paidInterestFeeBps": 1000,
+    "maxPriceDeviationBps": 200,
+    "maxObservationAgeSeconds": 300
+  },
+  "initialState": {
+    "supplyOpen": false,
+    "borrowingOpen": false,
+    "riskSource": null,
+    "cashMicroUSDC": "0",
+    "feeCashMicroUSDC": "0",
+    "lenderAssetsMicroUSDC": "0"
+  }
+}

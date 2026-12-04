@@ -5,6 +5,7 @@ import { formatEther, keccak256, type Address, type Hex, type PublicClient, type
 import { Dialog } from './Ui';
 import { checkIdleWallet, idleAdmin } from './idleV2';
 import { idleSubmittedHash, idleWalletError, idleWalletRequest, verifyIdleDeploymentNonce } from './idleV2Submission';
+import evleDeployment from '../../../deployments/evle-mainnet.json';
 
 type Request={from:Address;chainId:number;to?:Address;data:Hex;value:string;gas:string;maxFeePerGas:string;
   nonce?:number;expectedAddress?:Address;activationReserveWei?:string};
@@ -22,13 +23,13 @@ export function IdleV2Admin({address,rpc,wallet,connect,product='idle-v2'}:Props
   const [failed,setFailed]=useState(false);
   const [busy,setBusy]=useState(false);
   const running=useRef(false);
-  const plan=useQuery({queryKey:[product,'unsigned'],queryFn:async():Promise<Plan>=>{
+  const plan=useQuery({queryKey:[product,'unsigned'],enabled:!evle,queryFn:async():Promise<Plan>=>{
     const response=await fetch('/'+product+'-unsigned.json',{cache:'no-store'});
     if (!response.ok) throw Error('Run the unsigned release preparation command first.');
     return response.json();
   }});
   const record=plan.data;
-  const tx=record?.deployment??(evle?undefined:record?.activation);
+  const tx=evle?undefined:record?.deployment??record?.activation;
   const mark=tx&&`erolend-${product}:99901:${idleAdmin}:${record?.deployment?'create':tx.to}`;
   const saved=mark&&localStorage.getItem(mark);
   async function recover() {
@@ -126,7 +127,7 @@ export function IdleV2Admin({address,rpc,wallet,connect,product='idle-v2'}:Props
   return <section className="section-block">
     <h2>{evle?'Closed EVLE market deployment':'Idle Vault V2 deployment'}</h2>
     <p>These contracts have not been independently audited.</p>
-    {evle&&<p>This deployment starts with supply and borrowing closed and no oracle configured.</p>}
+    {evle&&<p>Deployment confirmed at {evleDeployment.address}. Supply and borrowing remain closed.</p>}
     {!address&&<button className="button secondary" onClick={connect}>Connect release wallet</button>}
     {address&&address!==idleAdmin&&<p>Switch to {idleAdmin}.</p>}
     {plan.isError&&<p>Unsigned release quote unavailable.</p>}
