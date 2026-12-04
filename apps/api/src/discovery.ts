@@ -1,6 +1,7 @@
 import { getAddress, keccak256, parseAbi, parseAbiItem, zeroAddress, type PublicClient, type Address } from 'viem';
-import { classifyOpportunity, defaultDiscoveryPolicy, type DiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
+import { classifyOpportunity, defaultDiscoveryPolicy, screenDirectLending, type DiscoveryPolicy, type Opportunity } from '../../../packages/shared/src/discovery';
 import kinlend from '../../../deployments/kinlend-evidence.json';
+import dependencyEvidence from '../../../deployments/kinlend-dependencies.json';
 import dex from '../../../deployments/dex-evidence.json';
 import protocols from '../../../deployments/protocols.json';
 
@@ -10,6 +11,8 @@ export type Head = { number: bigint; hash: `0x${string}`; timestamp: bigint };
 
 const usdc = getAddress('0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65');
 const whype = getAddress('0xbA876237B0F021A6c6D852d6c26E107997cC5E81');
+const khype = getAddress('0x248888D396A546A69A188f3Deb476964e581E9d0');
+const stakingPool=dependencyEvidence.markets.find(market=>market.symbol==='kHYPE')?.oracle.pools?.[0];
 const multicallAddress = getAddress('0xcA11bde05977b3631167028862bE2a173976CA11');
 const quoter = getAddress('0x204faca1764b154221e35c0d20abb3c525710498');
 const stateView = getAddress('0x27ed73ae0652fdcf71d6793412a7525f32be9dfe');
@@ -246,7 +249,8 @@ export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, pol
   }
   return Promise.all(candidates.map(async p=>{
     const pool=address(p.address);
-    await verifiedRuntime(pool);
+    const isStakingPool=stakingPool?.address===pool;
+    await verifiedRuntime(pool,isStakingPool?stakingPool.hash:undefined);
     const [liquidity,token0,token1,window,logs]=await Promise.all([
       rpc.readContract({...args,address:pool,functionName:'liquidity'}),
       rpc.readContract({...args,address:pool,functionName:'token0'}),
@@ -257,6 +261,7 @@ export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, pol
     const tokens=[token0,token1];
     const balances=await rpc.multicall({multicallAddress,blockNumber,contracts:tokens.map(token=>({address:token,abi,functionName:'balanceOf' as const,args:[pool] as const}))});
     const knownUsdc=tokens.some(t=>t.toLowerCase()===usdc.toLowerCase());
+    const wrappedStakingPair=Boolean(isStakingPool&&tokens.includes(khype)&&tokens.includes(whype));
     let fill:Opportunity['fill']=null;
     if (v3 && p.fee!==null) {
       const fee=p.fee;
@@ -269,7 +274,9 @@ export async function collectVenue(venue:Venue, rpc:PublicClient, head:Head, pol
           slippageBps:Number(10_000n-min(10_000n,ratio)),gasUnits:amount(requested[3])};
       }
     }
-    return {...row(venue,knownUsdc?'USDC/WHYPE':'Collateral/WHYPE',pool,source,head),id:venue+'/'+pool,gasPriceWei,owner,
+    return {...row(venue,knownUsdc?'USDC/WHYPE':wrappedStakingPair?'kHYPE/WHYPE':'Collateral/WHYPE',pool,source,head),id:venue+'/'+pool,gasPriceWei,owner,
+      ...(wrappedStakingPair?{wrappedStakingExposure:{underlying:'WHYPE',receiptToken:'kHYPE',immediateRedemptionVerified:false} as const,
+        liquidationRisk:'Secondary-market exposure. Token balances and TWAP do not establish immediate HYPE redemption or exit depth.'}:{}),
       activeLiquidity:amount(liquidity),oracleReadable:window!==null,swaps:logs?.length??null,
       volume:knownUsdc && logs?amount(logs.reduce((s,x)=>s+absolute(token0.toLowerCase()===usdc.toLowerCase()?x.args.amount0:x.args.amount1),0n)):null,
       tokenBalances:balances.every(x=>x.status==='success')?tokens.map((token,i)=>({token,amount:amount(balances[i].result!)})):null,fill};
@@ -288,5 +295,5 @@ export function presentDiscovery(rows:Opportunity[], policy:DiscoveryPolicy, now
       const fresh=evidence.some(row=>row.timestamp<=now && now-row.timestamp<=policy.maximumAgeSeconds);
       return {venue, status:fresh?'observed':evidence.length?'Stale':'Unavailable'};
     }),
-    opportunities:rows.map(r=>({...r,...classifyOpportunity(r,policy,now)})) };
+    opportunities:rows.map(r=>({...r,...classifyOpportunity(r,policy,now),directLending:screenDirectLending(r,now,policy.maximumAgeSeconds)})) };
 }

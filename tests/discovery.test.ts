@@ -60,6 +60,17 @@ it('keeps the public build and unapproved manifests out of signing paths',()=>{
   expect(()=>approvedTestnetDeployment({chainId:99801,approved:true,deploymentBlock:123})).toThrow();
 });
 
+it('requires an entire 1 USDC of stressed direct exit depth without enabling execution',()=>{
+  const row={...item,supplied:'10000000',borrowed:'0',withdrawable:'10000000'};
+  const screen=(patch:Partial<Opportunity>={})=>presentDiscovery([{...row,...patch}],policy,5001).opportunities[0].directLending;
+  expect(screen()).toMatchObject({stressUtilizationBps:9000,positionMicroUSDC:'1000000',stressedExitMicroUSDC:'1000000',
+    status:'Execution review required',productionEnabled:false});
+  expect(screen({withdrawable:'9999999'})).toMatchObject({stressedExitMicroUSDC:'999999',status:'Insufficient stressed exit'});
+  expect(screen({independentPricing:false})?.borrowStatus).toBe('Qualified pricing required');
+  expect(screen({timestamp:1})).toMatchObject({status:'Unavailable',stressedExitMicroUSDC:null});
+  expect(screen({withdrawable:null})?.status).toBe('Unavailable');
+});
+
 it('serves honest unavailable coverage and restricts historical queries',async()=>{
   const response=await handle(new Request('https://api.invalid/discovery'),{});
   expect(response.status).toBe(200);

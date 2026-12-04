@@ -106,7 +106,9 @@ test('all markets fail closed and a review authorizes only one exact operation',
 
 test('liquidity and stress bind supplier operations independently from debt reduction',()=>{
   expect(kinlendExecutionLimit('redeem',snapshot,0n,500n)).toBe(120n);
-  expect(kinlendExecutionLimit('supply',snapshot,100n,100n,9_000)).toBe(20n);
+  expect(kinlendExecutionLimit('supply',snapshot,100n,100n,9_000)).toBe(0n);
+  const liquid={...snapshot,grossSupply:10_000_000n,grossDebt:0n,sharedCash:10_000_000n,availableLiquidity:10_000_000n};
+  expect(kinlendExecutionLimit('supply',liquid,1_000_000n,2_000_000n,9_000)).toBe(1_000_000n);
   expect(kinlendExecutionLimit('supply',snapshot,100n,100n,9_500)).toBe(0n);
   const dry={...snapshot,availableLiquidity:0n,sharedCash:0n};
   expect(kinlendExecutionLimit('redeemPartial',dry,100n,500n)).toBe(0n);

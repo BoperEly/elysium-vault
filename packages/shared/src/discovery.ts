@@ -40,6 +40,36 @@ export interface Opportunity {
   liquidationRisk: string;
   gasPriceWei: string | null;
   unavailableReason: string | null;
+  wrappedStakingExposure?: { underlying: 'WHYPE'; receiptToken: 'kHYPE'; immediateRedemptionVerified: false };
+}
+
+export const directTestPosition=1_000_000n;
+export const directStressUtilizationBps=9_000;
+const maxZero=(value:bigint)=>value>0n?value:0n;
+
+export function stressedLendingExit(supply:bigint,debt:bigint,cashBound:bigint,stressBps:number) {
+  if (supply<0n||debt<0n||debt>supply||cashBound<0n||!Number.isInteger(stressBps)||stressBps<9_000||stressBps>=10_000) return 0n;
+  const stressedDebt=(supply*BigInt(stressBps)+9_999n)/10_000n;
+  const liquidity=supply-debt<cashBound?supply-debt:cashBound;
+  return maxZero(liquidity-maxZero(stressedDebt-debt));
+}
+
+export function screenDirectLending(row:Opportunity,now:number,maximumAgeSeconds:number) {
+  if (row.kind!=='lending') return null;
+  const {supplied,borrowed,withdrawable}=row;
+  const availableCash=withdrawable===null?null:BigInt(withdrawable);
+  const exit=row.unavailableReason||now<row.timestamp||now-row.timestamp>maximumAgeSeconds||
+    supplied===null||borrowed===null||availableCash===null?null:
+      stressedLendingExit(BigInt(supplied),BigInt(borrowed),availableCash,directStressUtilizationBps);
+  return {
+    positionMicroUSDC:directTestPosition.toString(),stressUtilizationBps:directStressUtilizationBps,
+    stressedExitMicroUSDC:exit?.toString()??null,
+    status:exit===null?'Unavailable':exit<directTestPosition?'Insufficient stressed exit':
+      !row.securityReviewed?'Security review required':'Execution review required',
+    borrowStatus:exit===null||availableCash===null?'Unavailable':availableCash<directTestPosition?'Insufficient liquidity':
+      !row.independentPricing||row.oracleReadable!==true?'Qualified pricing required':'Execution review required',
+    productionEnabled:false as const,
+  };
 }
 
 export interface DiscoveryPolicy {

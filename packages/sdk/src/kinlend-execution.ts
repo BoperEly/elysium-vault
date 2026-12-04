@@ -2,6 +2,7 @@ import { encodeFunctionData, erc20Abi, getAddress, isAddressEqual, keccak256, ma
   parseEventLogs, toHex, zeroAddress, type Address, type Hex, type PublicClient, type WalletClient } from 'viem';
 import dependencies from '../../../deployments/kinlend-dependencies.json';
 import approvals from '../../../deployments/kinlend-operation-approvals.json';
+import { directTestPosition, stressedLendingExit } from '../../shared/src/discovery';
 import { encodeKinlendSettlement, kinlend, kinlendMarkets, kinlendUsesFullPosition, readKinlendPosition,
   verifyKinlendCode, verifyKinlendSettlement, type KinlendAction } from './kinlend';
 
@@ -95,11 +96,9 @@ export function kinlendExecutionLimit(operation: KinlendOperation, state: LimitS
   amountCap: bigint, stressBps?: number) {
   switch (operation) {
     case 'supply': {
-      if (!stressBps || stressBps<9_000 || stressBps>=10_000) return 0n;
-      const stressedDebt=state.grossSupply*BigInt(stressBps)/10_000n;
-      const incrementalDebt=nonnegative(stressedDebt-state.grossDebt);
       // Require pre-deposit headroom in both market accounting and the shared cash balance.
-      const headroom=min(nonnegative(state.sharedCash-incrementalDebt),nonnegative(state.availableLiquidity-incrementalDebt));
+      const headroom=stressedLendingExit(state.grossSupply,state.grossDebt,min(state.sharedCash,state.availableLiquidity),stressBps??0);
+      if (headroom<directTestPosition) return 0n;
       return min(min(walletBalance,amountCap),headroom);
     }
     case 'redeemPartial':
