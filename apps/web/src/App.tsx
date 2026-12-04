@@ -15,6 +15,7 @@ import { pageTitle, Workspace } from './Workspace';
 import { isAppPath, navigate, normalizeRoute, readRoute, routePath } from './routing';
 import { formatTitle, homeDescription, publicPages, website } from './siteMetadata';
 import { devIdleRelease, idleRelease } from './idleV2';
+import { Evle, evleRelease } from './Evle';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
 const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
@@ -68,7 +69,7 @@ export function App() {
   const disconnect = useDisconnect();
   const switchChain = useSwitchChain();
   const rpc = usePublicClient({ chainId });
-  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease||Boolean(idleRelease)||devIdleRelease} });
+  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease||Boolean(idleRelease)||Boolean(evleRelease)||devIdleRelease} });
 
   useEffect(() => {
     let previousRoute = normalizeRoute(betaMode);
@@ -580,6 +581,9 @@ export function App() {
       {route==='borrow'&&<p>Compare observed borrowing liquidity, collateral requirements, and historical rates.</p>}
     </div>}
     {releaseNotice}{status}
+    {betaMode&&['earn','borrow','markets','portfolio','history'].includes(route)&&
+      <Evle key={route+address} route={route} address={address} rpc={rpc} wallet={wallet.data} correctNetwork={!wrongNetwork}
+        connect={()=>setConnectOpen(true)}/>}
     {!betaMode&&!confirm&&!connectOpen&&transaction&&<section role="status" className={'notice tx-state'+(pending?' is-pending':'')}><Value>{transaction}</Value>
       {hash&&<code>{hash}</code>}{uncertain&&<button className="text-button" onClick={()=>void checkReceipt()}>Check transaction status</button>}
     </section>}
