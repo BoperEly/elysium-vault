@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { createPublicClient, encodeDeployData, encodeFunctionData, getAddress, getContractAddress, http,
+import { createPublicClient, encodeDeployData, encodeFunctionData, getAddress, getContractAddress, http, isAddressEqual,
   keccak256, parseEther, parseAbi, erc20Abi, zeroAddress } from 'viem';
 
 const load=async path=>JSON.parse(await readFile(new URL(path,import.meta.url)));
@@ -51,7 +51,8 @@ const activateData=encodeFunctionData({abi:artifact.abi,functionName:'setDeposit
 const confirmed=async (hash,input,to)=>{
   if (!/^0x[\da-f]{64}$/i.test(hash)) throw Error('Invalid transaction hash.');
   const [tx,receipt]=await Promise.all([rpc.getTransaction({hash}),rpc.getTransactionReceipt({hash})]);
-  if (receipt.status!=='success'||!receipt.effectiveGasPrice||tx.from!==owner||tx.to!==to||tx.input!==input||
+  const matchesDestination=to===null?tx.to===null:Boolean(tx.to&&isAddressEqual(tx.to,to));
+  if (receipt.status!=='success'||!receipt.effectiveGasPrice||!isAddressEqual(tx.from,owner)||!matchesDestination||tx.input!==input||
     tx.value!==0n||tx.blockHash!==receipt.blockHash||block.number<=receipt.blockNumber||
     (await rpc.getBlock({blockNumber:receipt.blockNumber})).hash!==receipt.blockHash) throw Error('Transaction differs from the expected confirmed action.');
   return {receipt,cost:receipt.gasUsed*receipt.effectiveGasPrice};
@@ -59,7 +60,13 @@ const confirmed=async (hash,input,to)=>{
 let deployment,activation,release,spent=0n;
 if (!deploymentTx) {
   if (activationTx) throw Error('The deployment receipt is required first.');
+  const pendingNonce=await rpc.getTransactionCount({address:owner,blockTag:'pending'});
+  if (nonce!==0||pendingNonce!==nonce) {
+    throw Error('The original deployment nonce is no longer clear. Recover and verify the transaction hash before proceeding.');
+  }
   const expectedAddress=getContractAddress({from:owner,nonce:BigInt(nonce)});
+  const existingCode=await rpc.getCode({address:expectedAddress,...at});
+  if (existingCode&&existingCode!=='0x') throw Error('The factory address already has code.');
   const [gas,activateGas]=await Promise.all([
     rpc.estimateGas({account:owner,data,value:0n,...at}),
     rpc.estimateGas({account:owner,to:expectedAddress,data:activateData,...at,stateOverride:[{address:expectedAddress,code:simulation.data}]}),
@@ -71,11 +78,12 @@ if (!deploymentTx) {
     expectedAddress,activationReserveWei:activationReserve,maxPriorityFeePerGas:0n};
 } else {
   const creation=await confirmed(deploymentTx,data,null);
-  const address=creation.receipt.contractAddress;
-  if (!address||await runtime(address)!==runtimeHash) throw Error('Factory runtime mismatch.');
+  if (!creation.receipt.contractAddress) throw Error('Missing factory in deployment receipt.');
+  const address=getAddress(creation.receipt.contractAddress);
+  if (await runtime(address)!==runtimeHash) throw Error('Factory runtime mismatch.');
   const read=functionName=>rpc.readContract({address,abi:artifact.abi,functionName,...at});
   const [admin,version,open]=await Promise.all([read('administrator'),read('VERSION'),read('depositsOpen')]);
-  if (admin!==owner||version!==2n) throw Error('Unexpected factory identity.');
+  if (!isAddressEqual(admin,owner)||version!==2n) throw Error('Unexpected factory identity.');
   spent=creation.cost;
   if (spent>cap) throw Error('Deployment exceeded the approved budget.');
   if (activationTx) {
