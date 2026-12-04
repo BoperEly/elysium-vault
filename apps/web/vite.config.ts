@@ -47,11 +47,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   plugins: [react(), tailwind(), {
     name: 'loopback-deployment',
     configureServer(server) {
-      server.middlewares.use('/local.json', (request, response) => {
+      const serveManifest = (route: string, path: string) => server.middlewares.use(route, (request, response) => {
         if (request.method !== 'GET') { response.statusCode = 405; response.end(); return; }
         const loopback = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(request.headers.host ?? '');
         if (!loopback) { response.statusCode = 404; response.end(); return; }
-        void readFile(new URL('../../deployments/local.json', import.meta.url), 'utf8').then(
+        void readFile(new URL(path, import.meta.url), 'utf8').then(
           manifest => {
             response.setHeader('Content-Type', 'application/json; charset=utf-8');
             response.setHeader('Cache-Control', 'no-store');
@@ -60,6 +60,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           () => { response.statusCode = 404; response.end(); },
         );
       });
+      serveManifest('/local.json', '../../deployments/local.json');
+      serveManifest('/idle-v2-unsigned.json', '../../.tools/erolend-idle-v2-release.json');
     },
   }, {
     name: 'public-beta-headers',

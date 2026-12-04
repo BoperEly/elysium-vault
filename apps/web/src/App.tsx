@@ -14,10 +14,13 @@ import { VaultProducts } from './VaultProducts';
 import { pageTitle, Workspace } from './Workspace';
 import { isAppPath, navigate, normalizeRoute, readRoute, routePath } from './routing';
 import { formatTitle, homeDescription, publicPages, website } from './siteMetadata';
+import { devIdleRelease, idleRelease } from './idleV2';
 const YieldDiscovery=lazy(()=>import('./YieldDiscovery').then(m=>({default:m.YieldDiscovery})));
 const Borrow=lazy(()=>import('./Borrow').then(m=>({default:m.Borrow})));
 const ProductDocs=lazy(()=>import('./ProductDocs').then(m=>({default:m.ProductDocs})));
 const FinancialPortfolio=lazy(()=>import('./FinancialPortfolio').then(m=>({default:m.FinancialPortfolio})));
+const IdleVaultV2=lazy(()=>import('./IdleVaultV2').then(m=>({default:m.IdleVaultV2})));
+const IdleV2Admin=lazy(()=>import('./IdleV2Admin').then(m=>({default:m.IdleV2Admin})));
 
 export const mode = import.meta.env.DEV
   ? releaseMode(import.meta.env.VITE_MODE, true, window.location.hostname)
@@ -65,7 +68,7 @@ export function App() {
   const disconnect = useDisconnect();
   const switchChain = useSwitchChain();
   const rpc = usePublicClient({ chainId });
-  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease} });
+  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease||Boolean(idleRelease)||devIdleRelease} });
 
   useEffect(() => {
     let previousRoute = normalizeRoute(betaMode);
@@ -422,6 +425,8 @@ export function App() {
     analytics:{title:'Vault performance is unavailable',description:'There are no production positions or realized returns to report.'},
     history:{title:'Vault activity is unavailable',description:'There are no production vault events for this application to display.'},
   };
+  const idleVaultPanel=<IdleVaultV2 key={address} address={address} rpc={rpc} wallet={wallet.data}
+    correctNetwork={!wrongNetwork} connect={()=>setConnectOpen(true)}/>;
   let body:ReactNode;
   if (route==='earn') {
     body=<div className="earn-content">
@@ -432,14 +437,21 @@ export function App() {
   } else if (route==='explore' && betaMode) {
     body=<div className="public-overview"><VaultProducts/><section className="overview-note">
       <h2>How a personal vault works</h2><p>Each asset has its own vault. The owner controls withdrawals and can revoke delegated execution.</p>
-      <p>Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.</p>
+      <p>{idleRelease?'The Idle Vault V2 contracts have not received an independent security audit.':
+        'Mainnet vaults have yet to be deployed. The contracts have not received an independent security audit.'}</p>
       <a className="text-button" href="/docs/personal-vaults">Docs</a>
     </section></div>;
   } else if (route==='portfolio' && betaMode) {
     body=<Suspense fallback={<Skeleton label="Loading portfolio…"/>}>
       <FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local={false} correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
-      <p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>
+      {idleRelease?idleVaultPanel:<p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>}
     </Suspense>;
+  } else if (betaMode&&devIdleRelease&&route==='create') {
+    body=<Suspense fallback={<Skeleton label="Loading unsigned deployment…"/>}>
+      <IdleV2Admin address={address} rpc={rpc} wallet={wallet.data} connect={()=>setConnectOpen(true)}/>
+    </Suspense>;
+  } else if (betaMode&&idleRelease&&['create','fund','emergency','history'].includes(route)) {
+    body=<Suspense fallback={<Skeleton label="Loading vault…"/>}>{idleVaultPanel}</Suspense>;
   } else if (betaMode && publicVaults[route]) {
     const message=publicVaults[route];
     body=<div className="availability"><Empty title={message.title}>
