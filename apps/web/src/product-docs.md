@@ -247,7 +247,7 @@ Users must account for applicable interest, transaction costs, and underlying pr
 
 ### Is borrowing available now?
 
-Erolend currently provides a read-only borrowing market interface. Kinlend supplies the underlying market observations. Available liquidity and utilization come from the discovery feed. Displayed borrow APRs are dated historical observations and can differ from the rate offered now. The market oracle is not an independently qualified price. Borrowing and repayment execution are unavailable.
+Erolend currently provides a read-only borrowing market interface. Kinlend supplies the underlying market observations. Available liquidity and utilization come from the discovery feed. Borrow APR is annualized from the verified rate model at the observation block when available. Older rates are labeled historical. Rates can change before a transaction. The market oracle is not an independently qualified price. Borrowing and repayment execution are unavailable.
 
 Collateral deposits, borrowing, repayment, and collateral withdrawal execution through Erolend are not enabled on mainnet.
 

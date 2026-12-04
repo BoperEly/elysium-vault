@@ -54,7 +54,7 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
 
   async function review(event:FormEvent) {
     event.preventDefault();
-    if (!address||!rpc||!correctNetwork||working.current||pending) return;
+    if (!import.meta.env.DEV||!local||!address||!rpc||!correctNetwork||working.current||pending) return;
     working.current=true;
     setBusy(true);
     setMessage('');
@@ -155,7 +155,7 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
       </>:<Empty title="Position unavailable" error><button type="button" className="text-button" onClick={()=>void position.refetch()}>Retry position</button></Empty>}
       {local?<p className="notice">Transactions use disposable local fork assets.</p>:
         <p>{market.id===kinlend.id?releaseRequirements[action]:'This market has been verified for position reads. Its transaction path is awaiting review.'}</p>}
-      {snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
+      {import.meta.env.DEV&&local&&snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
         <label className="field">Operation<select value={action} disabled={busy||Boolean(pending)} onChange={event=>{setAction(event.target.value as KinlendAction);setAmount('');setMessage('');}}>
           {Object.entries(kinlendActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select></label>

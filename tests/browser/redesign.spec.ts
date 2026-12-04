@@ -282,6 +282,8 @@ test('Mainnet wallet reads real balances and follows account and network changes
   await expect(page.getByText('Switch networks to view the portfolio')).toBeVisible();
   await page.getByRole('button',{name:'Switch network'}).click();
   await expect(page.getByText(first,{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'WHYPE / USDC position'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Simulate unsigned operation'})).toHaveCount(0);
   const balances=page.getByRole('table',{name:'Wallet balances'});
   for (const symbol of ['HYPE','USDC','WHYPE']) {
     await expect(balances.getByRole('cell',{name:new RegExp(`^\\d+(?:\\.\\d+)? ${symbol}$`)}))
