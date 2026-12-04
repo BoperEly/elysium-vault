@@ -208,4 +208,41 @@ contract EvleMarketTest {
         vm.expectRevert(EvleMarket.RiskUnavailable.selector);
         market.configureRisk(source, address(source).codehash);
     }
+
+    function testAdministratorCanClaimOnlyPaidFeesAndCannotWithdrawAnotherLendersPrincipal() external {
+        _open(0);
+        address lender = address(0x1EAD);
+        stable.mint(lender, 100e6);
+        vm.prank(lender);
+        stable.approve(address(market), 100e6);
+        vm.prank(lender);
+        market.supply(100e6, 1);
+        uint256 lenderShares = market.supplyShares(lender);
+        vm.expectRevert(EvleMarket.InvalidAmount.selector);
+        market.withdraw(lenderShares, 1);
+        _borrow(25e6);
+        vm.warp(block.timestamp + 30 days);
+        market.accrue();
+        vm.expectRevert(EvleMarket.InvalidAmount.selector);
+        market.collectRevenue(1);
+        market.setEntry(false, false);
+        uint256 owed = market.debtOf(borrower);
+        vm.prank(borrower);
+        market.repay(borrower, owed);
+        uint256 earned = market.feeCash();
+        require(earned > 0 && earned == (owed - 25e6) / 10);
+        uint256 entitlement = market.previewWithdraw(lenderShares);
+        vm.expectRevert(EvleMarket.InvalidAmount.selector);
+        market.collectRevenue(earned + 1);
+        vm.prank(lender);
+        vm.expectRevert(EvleMarket.Unauthorized.selector);
+        market.collectRevenue(earned);
+        uint256 administratorBalance = stable.balanceOf(address(this));
+        market.collectRevenue(earned);
+        require(stable.balanceOf(address(this)) == administratorBalance + earned);
+        require(market.previewWithdraw(lenderShares) == entitlement && market.availableCash() == entitlement);
+        vm.prank(lender);
+        market.withdraw(lenderShares, entitlement);
+        require(stable.balanceOf(lender) == entitlement && market.feeCash() == 0 && market.cash() == 0);
+    }
 }

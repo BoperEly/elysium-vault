@@ -100,7 +100,7 @@ function useRowMotion(key:string) {
   return body;
 }
 
-export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
+export function YieldDiscovery({embedded=false,hideKinlend=false}:{embedded?:boolean;hideKinlend?:boolean}) {
   const id=useId();
   const [allocation,setAllocation]=useState('');
   const [search,setSearch]=useState('');
@@ -114,7 +114,7 @@ export function YieldDiscovery({embedded=false}:{embedded?:boolean}) {
   const selected=allocation?BigInt(allocation):base;
   const policy={...defaultDiscoveryPolicy,...configured,allocation:selected,executionCost:selected===base&&configured?.executionCost?BigInt(configured.executionCost):null};
   const now=Math.floor(Date.now()/1000);
-  const observations=(feed.data?.opportunities ?? []).map(m=>{
+  const observations=(feed.data?.opportunities ?? []).filter(m=>!hideKinlend||m.venue!=='Kinlend').map(m=>{
     const tokens=marketAssetsFor(m);
     const name=tokens.length?tokens.map(token=>token.symbol).join('/'):m.market;
     const screen=classifyOpportunity(m,policy,now);

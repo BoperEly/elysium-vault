@@ -165,7 +165,11 @@ contract EvleMarket is ReentrancyGuard {
     }
 
     function _pendingFee(uint256 debtAssets) private view returns (uint256) {
-        return debtAssets > totalPrincipal ? Math.mulDiv(debtAssets - totalPrincipal, FEE_BPS, BPS) : 0;
+        return Math.mulDiv(_unpaidInterest(debtAssets), FEE_BPS, BPS);
+    }
+
+    function _unpaidInterest(uint256 debtAssets) private view returns (uint256) {
+        return debtAssets > totalPrincipal ? debtAssets - totalPrincipal : 0;
     }
 
     function _assets(uint256 debtAssets) private view returns (uint256) {
@@ -357,7 +361,9 @@ contract EvleMarket is ReentrancyGuard {
         returns (uint256 interest)
     {
         uint256 accrued = owed > p.principal ? owed - p.principal : 0;
-        interest = Math.min(paid, accrued);
+        // Rounded-up individual debt can add a unit not reflected in aggregate accrued interest.
+        // Recognize fees only on cash repayment of interest recorded by both ledgers.
+        interest = Math.min(Math.min(paid, accrued), _unpaidInterest(totalDebt));
         uint256 principalPaid = Math.min(p.principal, paid - interest);
         p.debtShares -= shares;
         totalDebtShares -= shares;

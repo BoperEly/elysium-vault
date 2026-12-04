@@ -9,8 +9,11 @@ import { idleSubmittedHash, idleWalletError, idleWalletRequest, verifyIdleDeploy
 type Request={from:Address;chainId:number;to?:Address;data:Hex;value:string;gas:string;maxFeePerGas:string;
   nonce?:number;expectedAddress?:Address;activationReserveWei?:string};
 type Plan={owner:Address;quoteTime:number;cap:string;spent:string;runtimeHash:Hex;deployment?:Request;activation?:Request};
-type Props={address?:Address;rpc?:PublicClient;wallet?:WalletClient;connect:()=>void};
-export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
+type Props={address?:Address;rpc?:PublicClient;wallet?:WalletClient;connect:()=>void;product?:'evle'|'idle-v2'};
+export function IdleV2Admin({address,rpc,wallet,connect,product='idle-v2'}:Props) {
+  const evle=product==='evle';
+  const limit=evle?3_000_000_000_000_000n:20_000_000_000_000_000n;
+  const nonce=evle?2:0;
   const {connector}=useConnection();
   const [review,setReview]=useState(false);
   const [message,setMessage]=useState('');
@@ -19,14 +22,14 @@ export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
   const [failed,setFailed]=useState(false);
   const [busy,setBusy]=useState(false);
   const running=useRef(false);
-  const plan=useQuery({queryKey:['idle-v2-unsigned'],queryFn:async():Promise<Plan>=>{
-    const response=await fetch('/idle-v2-unsigned.json',{cache:'no-store'});
-    if (!response.ok) throw Error('Run the unsigned V2 preparation command first.');
+  const plan=useQuery({queryKey:[product,'unsigned'],queryFn:async():Promise<Plan>=>{
+    const response=await fetch('/'+product+'-unsigned.json',{cache:'no-store'});
+    if (!response.ok) throw Error('Run the unsigned release preparation command first.');
     return response.json();
   }});
   const record=plan.data;
-  const tx=record?.deployment??record?.activation;
-  const mark=tx&&`erolend-idle-v2:99901:${idleAdmin}:${record?.deployment?'create':tx.to}`;
+  const tx=record?.deployment??(evle?undefined:record?.activation);
+  const mark=tx&&`erolend-${product}:99901:${idleAdmin}:${record?.deployment?'create':tx.to}`;
   const saved=mark&&localStorage.getItem(mark);
   async function recover() {
     if (!record?.deployment||!tx||!mark||!rpc||running.current) return;
@@ -38,7 +41,7 @@ export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
       await navigator.locks.request(`erolend-idle-v2:${idleAdmin}`,{ifAvailable:true},async lock=>{
         if (!lock) throw Error('Close the prior wallet request before continuing.');
         if (localStorage.getItem(mark)!=='awaiting-wallet') throw Error('The previous request status changed. Reload and check it.');
-        await verifyIdleDeploymentNonce(rpc,idleAdmin,tx.nonce,tx.expectedAddress);
+        await verifyIdleDeploymentNonce(rpc,idleAdmin,tx.nonce,tx.expectedAddress,nonce);
         localStorage.removeItem(mark);
         setWalletError('');
         setMessage('Both Elysium RPCs confirm the original nonce is unused and the factory address is empty. You can review deployment again.');
@@ -70,7 +73,7 @@ export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
           throw Error('A deployment or activation request was already sent or its result is unknown. Check your wallet activity before continuing.');
         }
         const total=gas*ceiling+BigInt(record.spent)+BigInt(tx.activationReserveWei??0);
-        if (tx.chainId!==99901||tx.from!==idleAdmin||tx.value!=='0'||total>20_000_000_000_000_000n||
+        if (tx.chainId!==99901||tx.from!==idleAdmin||tx.value!=='0'||total>limit||
           Date.now()/1000-record.quoteTime>1200||await rpc.getChainId()!==99901) throw Error('Quote expired or exceeds the approved gas cap. Regenerate it.');
         await checkIdleWallet(wallet,idleAdmin);
         const provider=await connector?.getProvider() as {request?: (request:{method:string;params:unknown[]})=>Promise<unknown>}|undefined;
@@ -95,7 +98,7 @@ export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
           throw Error('Gas exceeds the reviewed quote.');
         }
         await checkIdleWallet(wallet,idleAdmin);
-        if (record.deployment) await verifyIdleDeploymentNonce(rpc,idleAdmin,tx.nonce,tx.expectedAddress);
+        if (record.deployment) await verifyIdleDeploymentNonce(rpc,idleAdmin,tx.nonce,tx.expectedAddress,nonce);
         const payload=idleWalletRequest({from:idleAdmin,to:tx.to,data:tx.data,gas,gasPrice,nonce:tx.nonce});
         localStorage.setItem(mark,'awaiting-wallet');
         let sent:Hex;
@@ -121,21 +124,23 @@ export function IdleV2Admin({address,rpc,wallet,connect}:Props) {
     finally {running.current=false;setBusy(false);}
   }
   return <section className="section-block">
-    <h2>Idle Vault V2 deployment</h2>
+    <h2>{evle?'Closed EVLE market deployment':'Idle Vault V2 deployment'}</h2>
     <p>These contracts have not been independently audited.</p>
+    {evle&&<p>This deployment starts with supply and borrowing closed and no oracle configured.</p>}
     {!address&&<button className="button secondary" onClick={connect}>Connect release wallet</button>}
     {address&&address!==idleAdmin&&<p>Switch to {idleAdmin}.</p>}
     {plan.isError&&<p>Unsigned release quote unavailable.</p>}
     {tx&&<p>Maximum transaction fee {formatEther(BigInt(tx.gas)*BigInt(tx.maxFeePerGas))} HYPE.</p>}
     {tx&&address===idleAdmin&&wallet&&!hash&&(!saved||busy)&&<button className="button primary" disabled={busy} onClick={()=>setReview(true)}>
-      {busy?'Waiting for wallet…':failed?'Retry wallet confirmation':record?.deployment?'Review factory deployment':'Review opening public vaults'}</button>}
+      {busy?'Waiting for wallet…':failed?'Retry wallet confirmation':evle?'Review closed market deployment':
+        record?.deployment?'Review factory deployment':'Review opening public vaults'}</button>}
     {message&&<p role="status">{message}</p>}
     {!message&&saved==='awaiting-wallet'&&!busy&&<p role="status">A previous wallet request has no confirmed outcome. Check wallet activity before continuing.</p>}
     {record?.deployment&&saved==='awaiting-wallet'&&rpc&&
       <button className="button secondary" disabled={busy} onClick={()=>void recover()}>Check previous request and unlock</button>}
     {walletError&&<details><summary>Wallet RPC details</summary><p>{walletError}</p></details>}
     {(hash||(saved&&saved!=='awaiting-wallet'))&&<p><code>{hash??saved}</code></p>}
-    {review&&tx&&<Dialog title={record?.deployment?'Confirm factory deployment':'Confirm public deposits'} onClose={()=>setReview(false)}>
+    {review&&tx&&<Dialog title={evle?'Confirm closed market deployment':record?.deployment?'Confirm factory deployment':'Confirm public deposits'} onClose={()=>setReview(false)}>
       <p>Chain 99901 · Value 0 HYPE</p><p>{tx.to??tx.expectedAddress}</p><p>Calldata hash <code>{keccak256(tx.data)}</code></p>
       <button className="button primary" onClick={()=>void sign()}>Continue in wallet</button>
     </Dialog>}

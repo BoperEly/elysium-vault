@@ -62,6 +62,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       });
       serveManifest('/local.json', '../../deployments/local.json');
       serveManifest('/idle-v2-unsigned.json', '../../.tools/erolend-idle-v2-release.json');
+      serveManifest('/evle-unsigned.json', '../../.tools/evle-unsigned.json');
     },
   }, {
     name: 'public-beta-headers',

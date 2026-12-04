@@ -9,13 +9,15 @@ import { Dialog } from './Ui';
 
 function configured(raw:string|undefined):EvleRelease|undefined {
   if (!raw) return undefined;
-  const {address,runtimeHash,blockNumber}=JSON.parse(raw);
-  if (!isAddress(address)||address===zeroAddress||!/^0x[0-9a-f]{64}$/.test(runtimeHash)||!/^\d+$/.test(blockNumber)||BigInt(blockNumber)<=0n) {
+  const {address,runtimeHash,blockNumber,primaryRiskHash}=JSON.parse(raw);
+  if (!isAddress(address)||address===zeroAddress||!/^0x[0-9a-f]{64}$/.test(runtimeHash)||!/^\d+$/.test(blockNumber)||
+    BigInt(blockNumber)<=0n||(primaryRiskHash!==undefined&&!/^0x[0-9a-f]{64}$/.test(primaryRiskHash))) {
     throw Error('Invalid EVLE deployment record.');
   }
-  return {address:getAddress(address),runtimeHash,blockNumber:BigInt(blockNumber)};
+  return {address:getAddress(address),runtimeHash,blockNumber:BigInt(blockNumber),primaryRiskHash};
 }
 export const evleRelease=configured(import.meta.env.VITE_EVLE_DEPLOYMENT);
+export const devEvleRelease=import.meta.env.DEV&&import.meta.env.VITE_EVLE_ADMIN==='1'&&window.location.hostname==='127.0.0.1';
 type Props={route:string;address?:Address;rpc?:PublicClient;wallet?:WalletClient;correctNetwork:boolean;connect:()=>void};
 type Quote=Awaited<ReturnType<typeof prepareEvle>>;
 type Pending={hash:Hex;quote:Quote};

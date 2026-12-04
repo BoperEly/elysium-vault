@@ -3,8 +3,8 @@ import { createPublicClient, getContractAddress, http, isAddressEqual, isHex, to
 
 const independentElysium=createPublicClient({transport:http('https://elysium.drpc.org',{timeout:10_000,retryCount:0})});
 
-export async function verifyIdleDeploymentNonce(primary:PublicClient, owner:Address, nonce:number|undefined, factory:Address|undefined) {
-  if (nonce!==0||!factory||!isAddressEqual(getContractAddress({from:owner,nonce:0n}),factory)) {
+export async function verifyIdleDeploymentNonce(primary:PublicClient, owner:Address, nonce:number|undefined, factory:Address|undefined, reviewedNonce=0) {
+  if (nonce!==reviewedNonce||!factory||!isAddressEqual(getContractAddress({from:owner,nonce:BigInt(reviewedNonce)}),factory)) {
     throw Error('The original deployment nonce or factory address changed.');
   }
   await Promise.all([primary,independentElysium].map(async rpc=>{

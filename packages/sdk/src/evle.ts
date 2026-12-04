@@ -1,7 +1,7 @@
 import { encodeFunctionData, erc20Abi, isAddressEqual, keccak256, parseAbi, type Address, type Hex, type PublicClient } from 'viem';
 import { mainnet } from '@elysium/config';
 
-export type EvleRelease={address:Address;runtimeHash:Hex;blockNumber:bigint};
+export type EvleRelease={address:Address;runtimeHash:Hex;blockNumber:bigint;primaryRiskHash?:Hex};
 export type EvleAction='supply'|'withdraw'|'borrow'|'repay'|'addCollateral'|'removeCollateral';
 export const evleLabels:Record<EvleAction,string>={
   supply:'Supply USDC',withdraw:'Withdraw USDC',borrow:'Borrow USDC',repay:'Repay USDC',
@@ -9,6 +9,7 @@ export const evleLabels:Record<EvleAction,string>={
 };
 export const evleAbi=parseAbi([
   'function USDC() view returns(address)','function WHYPE() view returns(address)',
+  'function riskSourceHash() view returns(bytes32)',
   'function supplyOpen() view returns(bool)','function borrowingOpen() view returns(bool)',
   'function availableCash() view returns(uint256)','function totalAssets() view returns(uint256)',
   'function realizedBadDebt() view returns(uint256)','function protocolRevenue() view returns(uint256)',
@@ -47,14 +48,22 @@ export async function readEvle(rpc:PublicClient, release:EvleRelease, account:Ad
   if (!code||keccak256(code)!==release.runtimeHash||!isAddressEqual(loan,usdc)||!isAddressEqual(collateralToken,whype)) {
     throw Error('EVLE deployment or asset identity changed.');
   }
-  const [positionAssets,apr,risk]=await Promise.all([
+  const [positionAssets,apr,risk,riskHash]=await Promise.all([
     rpc.readContract({...where,functionName:'previewWithdraw',args:[supplyShares]}),
     rpc.readContract({...where,functionName:'rateBps',args:[cash,debt]}),
     borrowingOpen?rpc.readContract({...where,functionName:'riskLimits',args:[account]}).catch(()=>null):null,
+    rpc.readContract({...where,functionName:'riskSourceHash'}),
   ]);
   const supplyApr=assets===0n?null:apr*debt*9_000n/(assets*10_000n);
   return {blockNumber:block.number,blockHash:block.hash,supplyOpen,borrowingOpen,cash,assets,debt,badDebt,revenue,
-    collateral:position[0],supplyShares,positionAssets,owed,apr,supplyApr,risk};
+    collateral:position[0],supplyShares,positionAssets,owed,apr,supplyApr,risk,riskHash};
+}
+
+export function canPrioritizeEvle(release:EvleRelease,state:Pick<Awaited<ReturnType<typeof readEvle>>,
+  'supplyOpen'|'borrowingOpen'|'cash'|'debt'|'risk'|'riskHash'>) {
+  const debtRoom=(state.cash+state.debt)*7_000n/10_000n-state.debt;
+  return Boolean(release.primaryRiskHash&&release.primaryRiskHash===state.riskHash&&state.supplyOpen&&state.borrowingOpen&&
+    state.risk&&state.risk[2]>=250_000_000n&&state.cash>=1_000_000n&&debtRoom>=1_000_000n&&state.debt<=249_000_000n);
 }
 
 export async function prepareEvle(rpc:PublicClient,release:EvleRelease,account:Address,action:EvleAction,amount:bigint) {

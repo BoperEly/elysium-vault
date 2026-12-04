@@ -7,8 +7,7 @@ const [network,assetEvidence,artifact]=await Promise.all([
   load('../../deployments/mainnet.json'),load('../../deployments/kinlend-dependencies.json'),
   load('../../out/EvleMarket.sol/EvleMarket.json'),
 ]);
-const owner=getAddress(process.env.EROLEND_EVLE_ADMIN??'0x45162dabf8cee402dc3d188feee048ceff54106e');
-if (owner===zeroAddress) throw Error('Set a nonzero public administrator address.');
+const owner=getAddress('0x45162dabf8cee402dc3d188feee048ceff54106e');
 const clients=[network.rpcUrl,'https://elysium.drpc.org'].map(transport=>createPublicClient({transport:http(transport,{timeout:12_000,retryCount:1})}));
 const [primary,secondary]=clients;
 const [a,b]=await Promise.all(clients.map(rpc=>rpc.getBlock()));
@@ -47,30 +46,33 @@ const [hash,otherHash]=await Promise.all(clients.map(verifyAssets));
 if (hash!==otherHash||sample.loan.address!==loan.address) throw Error('Independent checks disagree.');
 const data=encodeDeployData({abi:artifact.abi,bytecode:artifact.bytecode.object,args:[owner]});
 const tx={account:owner,data,value:0n,...at};
-const [gas,runtime,price,nonce,pending,balance]=await Promise.all([
+const [gas,runtime,price,nonce,pending,secondaryPending,balance]=await Promise.all([
   primary.estimateGas(tx),primary.call(tx),primary.getGasPrice(),primary.getTransactionCount({address:owner,...at}),
-  primary.getTransactionCount({address:owner,blockTag:'pending'}),primary.getBalance({address:owner,...at}),
+  primary.getTransactionCount({address:owner,blockTag:'pending'}),secondary.getTransactionCount({address:owner,blockTag:'pending'}),
+  primary.getBalance({address:owner,...at}),
 ]);
-if (!runtime.data||runtime.data.length!==artifact.deployedBytecode.object.length||nonce!==pending) {
-  throw Error('Constructor simulation failed or deployer has a pending transaction.');
+// The authorized wallet already used nonces 0 and 1 for Idle Vault V2.
+if (!runtime.data||runtime.data.length!==artifact.deployedBytecode.object.length||nonce!==2||pending!==nonce||secondaryPending!==nonce) {
+  throw Error('Constructor simulation failed or the original EVLE nonce is no longer clear. Reconcile the wallet before proceeding.');
 }
 const expectedAddress=getContractAddress({from:owner,nonce:BigInt(nonce)});
+const [firstCode,secondCode]=await Promise.all(clients.map(rpc=>rpc.getCode({address:expectedAddress,blockTag:'pending'})));
+if ([firstCode,secondCode].some(code=>code&&code!=='0x')) throw Error('EVLE already has runtime at the expected address.');
 const supplyOnlyData=encodeFunctionData({abi:artifact.abi,functionName:'setEntry',args:[true,false]});
 const supplyGas=await primary.estimateGas({account:owner,to:expectedAddress,data:supplyOnlyData,...at,
   stateOverride:[{address:expectedAddress,code:runtime.data}]});
 const gasLimit=(gas*12n+9n)/10n;
-const supplyGasLimit=(supplyGas*12n+9n)/10n;
-const maxFeePerGas=price*2n;
-const maximumTotal=(gasLimit+supplyGasLimit)*maxFeePerGas;
-const ceiling=parseEther('0.02');
-if (maximumTotal>ceiling||balance<maximumTotal||(await secondary.getBlock(at)).hash!==hash) throw Error('Gas budget or block check failed.');
-const result={chainId:99901,blockNumber,blockHash:hash,expectedAddress,administrator:owner,supplyOpen:false,borrowingOpen:false,
-  riskSource:null,runtimeHash:keccak256(runtime.data),gasPriceWei:price,estimatedDeploymentGas:gas,
-  estimatedSupplyOnlyActivationGas:supplyGas,estimatedTotalHype:formatEther((gas+supplyGas)*price),
-  maximumTotalHype:formatEther(maximumTotal),maximumFeeLimitHype:'0.02',
-  unsignedDeployment:{from:owner,nonce,data,value:0,gas:gasLimit,maxFeePerGas,maxPriorityFeePerGas:0},
-  separateUnsignedSupplyOnlyActivation:{from:owner,to:expectedAddress,data:supplyOnlyData,value:0,gas:supplyGasLimit,maxFeePerGas,maxPriorityFeePerGas:0},
+const cap=parseEther('0.003');
+const maxFeePerGas=cap/gasLimit<price*2n?cap/gasLimit:price*2n;
+const maximum=gasLimit*maxFeePerGas;
+const quote=await secondary.getBlock(at);
+if ((price*12n+9n)/10n>maxFeePerGas||balance<maximum||quote.hash!==hash) throw Error('Gas budget or block check failed.');
+const result={owner,chainId:99901,blockNumber,blockHash:hash,quoteTime:Number(quote.timestamp),cap,spent:0n,
+  expectedAddress,administrator:owner,supplyOpen:false,borrowingOpen:false,riskSource:null,runtimeHash:keccak256(runtime.data),
+  gasPriceWei:price,estimatedDeploymentGas:gas,estimatedSupplyOnlyActivationGas:supplyGas,
+  estimatedDeploymentHype:formatEther(gas*price),maximumDeploymentHype:formatEther(maximum),
+  deployment:{from:owner,chainId:99901,nonce,data,value:'0',gas:gasLimit,maxFeePerGas,expectedAddress},
 };
 const json=value=>JSON.stringify(value,(_,v)=>typeof v==='bigint'?String(v):v,2);
 if (process.argv.includes('--write')) await writeFile(new URL('../../.tools/evle-unsigned.json',import.meta.url),json(result)+'\n');
-console.log(json({...result,unsignedDeployment:{...result.unsignedDeployment,data:undefined,dataHash:keccak256(data)}}));
+console.log(json({...result,deployment:{...result.deployment,data:undefined,dataHash:keccak256(data)}}));
