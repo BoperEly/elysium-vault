@@ -47,10 +47,10 @@ const wad = 10n ** 18n;
 const divUp = (value: bigint, divisor: bigint) => (value + divisor - 1n) / divisor;
 const lesser = (a: bigint, b: bigint) => a < b ? a : b;
 
-async function verifyCode(rpc: PublicClient, blockNumber: bigint, dependencies: readonly (readonly [Address,string])[]) {
+export async function verifyKinlendCode(rpc: PublicClient, blockNumber: bigint, dependencies: readonly (readonly [Address,string])[]) {
   await Promise.all(dependencies.map(async ([address,hash]) => {
     const code = await rpc.getCode({address,blockNumber});
-    if (!code || keccak256(code) !== hash) throw Error('Kinlend dependency fingerprint changed.');
+    if (!code || code === '0x' || keccak256(code) !== hash) throw Error('Kinlend dependency fingerprint changed.');
   }));
 }
 
@@ -62,7 +62,7 @@ async function verifyTokenImplementations(rpc: PublicClient, blockNumber: bigint
     rpc.readContract({address:usdcBeacon,abi:beaconAbi,functionName:'implementation',blockNumber}),
     rpc.readContract({address:loanToken,abi:erc20Abi,functionName:'decimals',blockNumber}),
     rpc.readContract({address:collateralToken,abi:erc20Abi,functionName:'decimals',blockNumber}),
-    verifyCode(rpc,blockNumber,[[usdcBeacon,runtime.beacon],[usdcImplementation,runtime.usdcImplementation],
+    verifyKinlendCode(rpc,blockNumber,[[usdcBeacon,runtime.beacon],[usdcImplementation,runtime.usdcImplementation],
       [whypeImplementation,runtime.whypeImplementation]]),
   ]);
   if (beacon?.slice(-40).toLowerCase()!==usdcBeacon.slice(2) || whype?.slice(-40).toLowerCase()!==whypeImplementation.slice(2) ||
@@ -77,20 +77,22 @@ function knownMarket(id: Hex) {
   return market;
 }
 
-export async function readKinlendPosition(rpc: PublicClient, owner: Address, expectedChain: 99901 | 31337, marketId = kinlend.id) {
+export async function readKinlendPosition(rpc: PublicClient, owner: Address, expectedChain: 99901 | 31337, marketId = kinlend.id,
+  includePrice = true) {
   const {params,id,oracleHash} = knownMarket(marketId);
   if (!oracleHash || params.irm !== normalize(evidence.core.irm.address) || params.loanToken !== kinlend.params.loanToken) {
     throw Error('The Kinlend market dependencies are unsupported.');
   }
   const [chain, block] = await Promise.all([rpc.getChainId(), rpc.getBlock({ blockTag: 'latest', includeTransactions: false })]);
-  if (chain !== expectedChain || block.number === null || (chain === 99901 && Math.abs(Date.now()/1000 - Number(block.timestamp)) > 120)) {
+  if (chain !== expectedChain || block.number === null || !block.hash || (chain === 99901 && Math.abs(Date.now()/1000 - Number(block.timestamp)) > 120)) {
     throw Error('Kinlend chain or block freshness could not be verified.');
   }
   const at = {blockNumber: block.number};
   const [terms,collateralDecimals] = await Promise.all([
     rpc.readContract({address:core,abi,functionName:'idToMarketParams',args:[id],...at}),
     rpc.readContract({address:params.collateralToken,abi:erc20Abi,functionName:'decimals',...at}),
-    verifyCode(rpc,block.number,[[core,runtime.core],[multicall,runtime.multicall],[params.irm,runtime.irm],[params.oracle,oracleHash],
+    verifyKinlendCode(rpc,block.number,[[core,runtime.core],[multicall,runtime.multicall],[params.irm,runtime.irm],
+      ...(includePrice?[[params.oracle,oracleHash] as const]:[]),
       [params.loanToken,runtime.loan],...(id===kinlend.id?[[params.collateralToken,runtime.collateral] as const]:[])]),
   ]);
   if (keccak256(encodeAbiParameters(marketParameters,terms)) !== id || collateralDecimals>36) throw Error('Kinlend market identity mismatch.');
@@ -99,26 +101,29 @@ export async function readKinlendPosition(rpc: PublicClient, owner: Address, exp
   const calls = [marketCall,
     {target:core,allowFailure:false,callData:encodeFunctionData({abi,functionName:'accrueInterest',args:[params]})},marketCall,
     {target:core,allowFailure:false,callData:encodeFunctionData({abi,functionName:'position',args:[id,owner]})},
-    {target:params.oracle,allowFailure:true,callData:encodeFunctionData({abi:oracleAbi,functionName:'price'})},
-    {target:params.loanToken,allowFailure:false,callData:encodeFunctionData({abi:erc20Abi,functionName:'balanceOf',args:[core]})}];
+    {target:params.loanToken,allowFailure:false,callData:encodeFunctionData({abi:erc20Abi,functionName:'balanceOf',args:[core]})},
+    ...(includePrice?[{target:params.oracle,allowFailure:true,callData:encodeFunctionData({abi:oracleAbi,functionName:'price'})}]:[])];
   const result = await rpc.call({to:multicall,data:encodeFunctionData({abi:multicallAbi,functionName:'aggregate3',args:[calls]}),...at});
   if (!result.data) throw Error('Kinlend did not return a position.');
-  const [before,,after,position,oracle,cash] = decodeFunctionResult({abi:multicallAbi,functionName:'aggregate3',data:result.data});
+  const [before,,after,position,cash,oracle] = decodeFunctionResult({abi:multicallAbi,functionName:'aggregate3',data:result.data});
   const [grossSupply,grossShares,grossDebt,debtShares] = decodeFunctionResult({abi,functionName:'market',data:after.returnData});
   const [storedSupply,storedShares,storedDebt,storedDebtShares] = decodeFunctionResult({abi,functionName:'market',data:before.returnData});
   const [suppliedShares,borrowedShares,collateral] = decodeFunctionResult({abi,functionName:'position',data:position.returnData});
-  const availableLiquidity = lesser(grossSupply > grossDebt ? grossSupply - grossDebt : 0n,
-    decodeFunctionResult({abi:erc20Abi,functionName:'balanceOf',data:cash.returnData}));
+  const sharedCash = decodeFunctionResult({abi:erc20Abi,functionName:'balanceOf',data:cash.returnData});
+  if (grossDebt > grossSupply || storedShares > grossShares || debtShares !== storedDebtShares ||
+    suppliedShares > grossShares || borrowedShares > debtShares) throw Error('Kinlend returned inconsistent market accounting.');
+  const availableLiquidity = lesser(grossSupply-grossDebt, sharedCash);
   const supplyValue = suppliedShares * (grossSupply+1n)/(grossShares+1_000_000n);
   const debt = divUp(borrowedShares * (grossDebt+1n),debtShares+1_000_000n);
   const debtBefore = divUp(borrowedShares * (storedDebt+1n),storedDebtShares+1_000_000n);
-  const marketPrice = oracle.success && oracle.returnData.length===66 ? decodeFunctionResult({abi:oracleAbi,functionName:'price',data:oracle.returnData}) : null;
+  const marketPrice = oracle?.success && oracle.returnData.length===66 ? decodeFunctionResult({abi:oracleAbi,functionName:'price',data:oracle.returnData}) : null;
   const collateralValue = marketPrice && marketPrice > 0n ? collateral * marketPrice / oracleScale : null;
   const liquidationDebt = collateralValue === null ? null : collateralValue * params.lltv / wad;
   const borrowCapacity = liquidationDebt === null ? null : lesser(availableLiquidity,liquidationDebt>debt?liquidationDebt-debt:0n);
   const minimumCollateral = debt===0n ? 0n : marketPrice && params.lltv>0n ? divUp(divUp(debt*wad,params.lltv)*oracleScale,marketPrice) : null;
   const withdrawableCollateral = minimumCollateral === null ? null : collateral>minimumCollateral?collateral-minimumCollateral:0n;
-  return {owner, blockNumber:block.number, observedAt:block.timestamp, supplyValue, suppliedShares, borrowedShares, debt, collateral, collateralDecimals,
+  return {owner, blockNumber:block.number, blockHash:block.hash, observedAt:block.timestamp, supplyValue, suppliedShares, borrowedShares, debt, collateral, collateralDecimals,
+    grossSupply, grossShares, grossDebt, debtShares, sharedCash,
     availableLiquidity, debtAccrued:debt-debtBefore, supplyAccrued:supplyValue-suppliedShares*(storedSupply+1n)/(storedShares+1_000_000n),
     collateralValue, ltvBps:collateralValue ? divUp(debt*10_000n,collateralValue):null,
     liquidationDebt, borrowCapacity, withdrawableCollateral, liquidationEligible:liquidationDebt === null ? null : debt>liquidationDebt};
@@ -158,6 +163,7 @@ export function checkKinlendDraft(marketId: Hex, chain: 99901 | 31337, action: K
 
 export async function prepareKinlend(rpc: PublicClient, account: Address, chain: 99901 | 31337, action: KinlendAction,
   amount: bigint, marketId = kinlend.id) {
+  if (chain!==31337) throw Error('Use the operation-specific mainnet release engine.');
   const {params} = knownMarket(marketId);
   if (marketId!==kinlend.id) throw Error('This market is available for position reads only.');
   const position = await readKinlendPosition(rpc,account,chain,marketId);
@@ -183,7 +189,12 @@ export async function prepareKinlend(rpc: PublicClient, account: Address, chain:
       return next(token,encodeFunctionData({abi:erc20Abi,functionName:'approve',args:[core,approval]}),approval===0n?'Reset existing allowance':'Approve exact amount',approval);
     }
   }
-  const data={
+  return next(core,encodeKinlendSettlement(action, params, account, amount, position),kinlendActions[action]);
+}
+
+export function encodeKinlendSettlement(action: KinlendAction, params: typeof kinlend.params, account: Address,
+  amount: bigint, position: {suppliedShares:bigint; borrowedShares:bigint}) {
+  return {
     supply:()=>encodeFunctionData({abi,functionName:'supply',args:[params,amount,0n,account,'0x']}),
     redeemPartial:()=>encodeFunctionData({abi,functionName:'withdraw',args:[params,amount,0n,account,account]}),
     redeem:()=>encodeFunctionData({abi,functionName:'withdraw',args:[params,0n,position.suppliedShares,account,account]}),
@@ -193,5 +204,16 @@ export async function prepareKinlend(rpc: PublicClient, account: Address, chain:
     repayAll:()=>encodeFunctionData({abi,functionName:'repay',args:[params,0n,position.borrowedShares,account,'0x']}),
     withdraw:()=>encodeFunctionData({abi,functionName:'withdrawCollateral',args:[params,amount,account,account]}),
   }[action]();
-  return next(core,data,kinlendActions[action]);
+}
+
+export function verifyKinlendSettlement(action: KinlendAction, data: Hex|undefined, assets: bigint,
+  position: {suppliedShares:bigint; borrowedShares:bigint}) {
+  if (action==='collateral') return;
+  if (!data) throw Error('Kinlend did not return the simulated settlement.');
+  const functionName=action==='supply'?'supply':action==='redeem'||action==='redeemPartial'?'withdraw':'repay';
+  const [actualAssets,shares]=decodeFunctionResult({abi,functionName,data});
+  if (actualAssets!==assets || shares===0n || (action==='redeem'&&shares!==position.suppliedShares) ||
+    (action==='repayAll'&&shares!==position.borrowedShares) || (action==='repay'&&shares>=position.borrowedShares)) {
+    throw Error('The simulated settlement differs from the reviewed amount or shares.');
+  }
 }

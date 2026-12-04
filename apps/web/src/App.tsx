@@ -4,7 +4,7 @@ import { useConnect, useConnection, useConnectors, useDisconnect, usePublicClien
 import { BaseError, UserRejectedRequestError, erc20Abi, encodeFunctionData, formatUnits, isAddress, keccak256, parseAbi, zeroAddress, type Address, type Hex, type Hash } from 'viem';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { developmentChainId, localDeployment, mainnet } from '@elysium/config';
-import { parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
+import { hasKinlendMainnetRelease, parseAmount, personalVaultAbi, readVault, vaultFactoryAbi } from '@elysium/sdk';
 import { releaseMode, testnetChain, testnetAssets, testnetDeployment } from './release';
 import { verifyTestnetAsset } from '../../../packages/config/src/testnet-assets';
 import { Landing } from './Landing';
@@ -65,7 +65,7 @@ export function App() {
   const disconnect = useDisconnect();
   const switchChain = useSwitchChain();
   const rpc = usePublicClient({ chainId });
-  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode} });
+  const wallet = useWalletClient({ chainId, query:{enabled:!betaMode||hasKinlendMainnetRelease} });
 
   useEffect(() => {
     let previousRoute = normalizeRoute(betaMode);
@@ -437,7 +437,7 @@ export function App() {
     </section></div>;
   } else if (route==='portfolio' && betaMode) {
     body=<Suspense fallback={<Skeleton label="Loading portfolio…"/>}>
-      <FinancialPortfolio key={address} address={address} rpc={rpc} local={false} correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
+      <FinancialPortfolio key={address} address={address} rpc={rpc} wallet={wallet.data} local={false} correctNetwork={!wrongNetwork} onConnect={()=>setConnectOpen(true)}/>
       <p className="notice">Erolend personal vaults are unavailable on Mainnet.</p>
     </Suspense>;
   } else if (betaMode && publicVaults[route]) {

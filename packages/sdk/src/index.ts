@@ -4,6 +4,9 @@ import { assetRegistryAbi, personalVaultAbi, vaultFactoryAbi } from './generated
 
 export { assetRegistryAbi, personalVaultAbi, vaultFactoryAbi };
 export { checkKinlendDraft, kinlend, kinlendActions, kinlendMarkets, kinlendUsesFullPosition, prepareKinlend, readKinlendPosition, type KinlendAction } from './kinlend';
+export { confirmKinlendMainnet, getKinlendRelease, hasKinlendMainnetRelease, kinlendOperations, prepareKinlendMainnet,
+  readKinlendExecutionLimit, sendKinlendMainnet, type KinlendOperation } from './kinlend-execution';
+export { assessKinlendIndependentPrice } from './kinlend-pricing';
 
 export async function readVault(rpc: PublicClient, factory: Address, owner: Address, asset: VaultAsset) {
   const blockNumber = await rpc.getBlockNumber({ cacheTime: 0 });

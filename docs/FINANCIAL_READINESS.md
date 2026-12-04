@@ -43,13 +43,49 @@ Liquidity is the lesser of market supplied assets minus debt and the core's shar
 
 All 12 market IDs, oracle fingerprints and adaptive interest model settings matched. The model rates are simple annualizations of the pinned block's per-second model output. They do not establish executable borrowing or supplier yield. The pool oracles use 1,800-second observations. All three equity oracles use the hub `0xBb06a528222b0caD45bB1CCB684166651a935436` with a 7,200-second maximum price age. At block `16246278`, the hub owner was `0xbaC9F3F4231Ee60699c80807375E8adfa043b465` and the relayer was `0x458EF7307F5b12a48BF29478911DFe0Af01b6FA2`. The EQNVDA, EQSPCX and EQTSLA updates were 15, 196 and 1,216 seconds old, respectively. The same published protocol core handles position health and liquidation across markets. Both oracle architectures still require independent qualification. [Pool oracle](https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/src/KinlendTwapOracle.sol) · [Push oracle](https://github.com/kinlendfi/kinlend/blob/bd6148907fd6d1f2b96e8978c2e98e3061046dc6/contracts/src/KinlendPushOracle.sol)
 
-The protocol caps redeemable funds by the holder's share conversion and exit liquidity. Borrow capacity also depends on collateral headroom at the protocol price. Withdrawals with debt must preserve the required collateral, and account-level eligibility must be recomputed at execution. Kinlend can accept some operations when its available USDC liquidity is zero. Erolend signing stays disabled for all 12 markets. Only WHYPE/USDC supports Erolend transaction drafts. Its checks enforce liquidity, exact approvals, account balances and debt limits. Borrowing and leveraged withdrawals remain unavailable on Mainnet. WHYPE's direct lifecycle and liquidation under a simulated price shock passed on the previous pinned fork. The other markets have read-only position coverage.
+The protocol caps redeemable funds by the holder's accrued share conversion and executable exit liquidity. The review branch adds operation-specific quoting and signing to Portfolio. The checked-in [approval registry](../deployments/kinlend-operation-approvals.json) is empty. Each future approval must identify one market and operation, the review and owner decision hashes, dependency digest, exact atomic-unit amount and gas caps, and expiration. Supply also requires a reviewed stressed-utilization threshold. Position reads and the earlier WHYPE/USDC local lifecycle remain available.
+
+### Execution release matrix
+
+The [dependency record](../deployments/kinlend-dependencies.json) ties all 12 IDs to sealed-block observations from two RPC providers. It records collateral decimals, token and logic fingerprints, and the pool or push-feed dependencies. For collateral without populated EIP-1967 slots, the observation establishes the runtime hash and empty slots. Reviewers must still establish whether the runtime uses other upgrade or delegation mechanisms.
+
+| Collateral / USDC | Supply | Partial exit | Full exit | Add collateral | Partial repay | Full share repay | Debt-free collateral exit | Borrow | Leveraged collateral exit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| WHYPE | S | W | F | R | R | D | Z | P | P |
+| kHYPE | S | W | F | T/R | R | D | Z | P | P |
+| KNTQ | S | W | F | T/R | R | D | Z | P | P |
+| MONTRA | S | W | F | T/R | R | D | Z | P | P |
+| LiquidV | S | W | F | T/R | R | D | Z | P | P |
+| UNSEEN | S | W | F | T/R | R | D | Z | P | P |
+| UETH | S | W | F | T/R | R | D | Z | P | P |
+| EQNVDA | S | W | F | T/R | R | D | Z | P | P |
+| EQSPCX | S | W | F | T/R | R | D | Z | P | P |
+| EQTSLA | S | W | F | T/R | R | D | Z | P | P |
+| BLOB | S | W | F | T/R | R | D | Z | P | P |
+| ICE | S | W | F | T/R | R | D | Z | P | P |
+
+- **R** requires independent review of the exact release commit and owner approval for the market, action, amount, gas and duration. Reviewers must cover token allowance behavior, upgrade authority, and the wallet path. The new WHYPE fork case confirmed that partial repay, full share repay and adding collateral work while `price()` reverts.
+- **T** additionally requires review of the market’s collateral transfer semantics, upgrade authority and event behavior, with one targeted settlement rehearsal for that token.
+- **D** also requires a fresh repay-share quote whose rounded-up amount fits the exact allowance. Interest may invalidate an approval between blocks. The UI requotes and requires a separate allowance reset or new approval when needed. The wallet owner should verify the remaining debt shares at confirmation.
+- **S** additionally requires documented exit capacity at the approved size, a reviewed utilization stress threshold and a fresh executable quote. A successful supply simulation alone cannot establish future exit liquidity.
+- **W** additionally requires fresh position shares and actual cash shared by the core across markets. **F** also requires review of the share-denominated settlement. The protocol resolves the amount from shares when mined, and the receipt checks for a changed amount after execution.
+- **Z** requires an independently reviewed settlement path that atomically enforces zero debt. The fork confirms a zero-debt exit works with an unavailable oracle, and the same exit enters the oracle-dependent path when debt exists. The present direct call carries no zero-debt precondition.
+- **P** requires authenticated independent observations for the exact collateral/USDC pair and enforceable settlement limits. The review helper checks freshness, confidence, depth, source independence and deviation. Public Pyth documentation did not establish an Elysium verifier for these exact pairs. Underlying HYPE, ETH or equity feeds would also need verified wrapper, redemption or bridge basis. The off-chain comparison alone cannot enforce a settlement limit. [Pyth contract directory](https://docs.pyth.network/pro/contract-addresses)
+
+### Smallest owner-wallet smoke test
+
+1. Independently review this exact branch commit and the WHYPE/USDC `repay` path. Have the owner identify a wallet with an existing WHYPE/USDC debt position, approve the amount and separate HYPE gas budget, and approve that single market/operation release record with an expiration.
+2. Use a locally verified build of the approved commit with that single record on chain 99901. Quote up to 1 USDC, bounded by the approved cap, wallet balance and a positive debt-share reduction that leaves debt outstanding. If the owner has no existing debt in the market, defer the repayment smoke test.
+3. Verify the target, asset, amount, owner and gas in the wallet. Confirm any required USDC allowance reset, then the exact approval to the published core. Requote after each confirmation. Confirm the repayment separately. Stop on a changed account, chain, amount, dependencies, allowance, simulation or an unverified receipt.
+4. Record the original transaction hashes and their confirmed receipts. Check the USDC transfer, lower debt shares and residual allowance. If an approval was mined and settlement did not complete, inspect or revoke the residual allowance through the owner’s wallet under the approved gas budget. To stop further entry, remove the single approval or let it expire. Production remains on the read-only release.
 
 Discovery returned 21 rows across nine venues including Kinlend, Nest, Aero and Uniswap. None reported both independent pricing and security review. No venue meets the production requirements for verified exit capacity, pricing and independent security review. No strategy or adapter was admitted.
 
 ## V1 review and unsigned preparation
 
-`forge build --extra-output storageLayout` and `node contracts/script/prepare-vault-v1.mjs` produce the review package. Supply public `EROLEND_DEPLOYER`, `EROLEND_GOVERNANCE`, `EROLEND_GUARDIAN`, `EROLEND_REVIEWER` and `EROLEND_REVIEW_REPORT_HASH` values. The constructor takes distinct governance, guardian and reviewer addresses plus the derived commitment. The script binds the commitment to chain 99901, public roles, canonical asset addresses and fingerprints, limits, both runtime templates, and the review-record hash. Each vault owner is the account that calls `createVault`. `EROLEND_V1_ANVIL` optionally produces estimates from read-only calls and in-memory overrides on the pinned loopback fork. A sample with disposable public addresses is for owner inspection. Production addresses and the independent review record are pending.
+`forge build --extra-output storageLayout` and `node contracts/script/prepare-vault-v1.mjs` produce the review package. Supply public `EROLEND_DEPLOYER`, `EROLEND_GOVERNANCE`, `EROLEND_GUARDIAN`, `EROLEND_REVIEWER` and `EROLEND_REVIEW_REPORT_HASH` values. The constructor takes distinct governance, guardian and reviewer addresses plus the derived commitment. The script binds the commitment to chain 99901, public roles, canonical asset addresses, proxy, beacon and implementation fingerprints, limits, both runtime templates, and the review-record hash. Each vault owner is the account that calls `createVault`. `EROLEND_V1_ANVIL` optionally produces estimates from read-only calls and in-memory overrides on the pinned loopback fork. Production addresses and the independent review record are pending.
+
+Review the closed factory, idle custody and owner withdrawals as the first V1 scope. Review strategy admission and scoped executor grants separately once a strategy, its pricing verifier and exit liquidity are independently qualified. The two-day delay still applies to opening entry.
 
 | Operation | Estimated gas |
 | --- | ---: |

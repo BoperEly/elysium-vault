@@ -5,21 +5,12 @@ import { mainnet } from '@elysium/config';
 import { kinlend, kinlendActions, kinlendMarkets, kinlendUsesFullPosition, parseAmount, prepareKinlend, readKinlendPosition, type KinlendAction } from '@elysium/sdk';
 import { Dialog, Empty, Skeleton } from './Ui';
 import { TokenIcon } from './AssetIcons';
+import { KinlendOperationForm } from './KinlendOperationForm';
 
 type Props = { address?:Address; rpc?:PublicClient; wallet?:WalletClient; local:boolean; correctNetwork:boolean; onConnect:()=>void };
 const errorMessage=(error:unknown)=>error instanceof Error?error.message:'Request failed.';
 const display=(value:bigint|null|undefined,decimals:number,symbol:string)=>value==null?'Unavailable':`${formatUnits(value,decimals)} ${symbol}`;
 const exactMin = (...values: bigint[]) => values.reduce((a,b)=>a<b?a:b);
-const releaseRequirements:Record<KinlendAction,string> = {
-  supply:'Supply requires verified exit liquidity at the intended size and a reviewed approval flow.',
-  redeemPartial:'Withdrawal requires verified executable liquidity and a reviewed withdrawal flow.',
-  redeem:'Full withdrawal requires enough executable liquidity for the position and a reviewed withdrawal flow.',
-  collateral:'Adding collateral requires a reviewed token approval and settlement flow.',
-  borrow:'Borrowing requires qualified independent pricing, verified liquidity, and a reviewed execution flow.',
-  repay:'Repayment requires a reviewed debt quote and approval flow.',
-  repayAll:'Full repayment requires a reviewed debt-share quote and allowance handling as interest accrues.',
-  withdraw:'Collateral withdrawal requires a reviewed execution flow. Positions with debt also require qualified independent pricing.',
-};
 
 export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onConnect}:Props) {
   const chain=local?31337:99901;
@@ -153,8 +144,9 @@ export function FinancialPortfolio({address,rpc,wallet,local,correctNetwork,onCo
         </dl>
         <p>Kinlend’s market oracle determines that protocol estimate. Independent pricing is unqualified. Observed at {new Date(Number(snapshot.observedAt)*1000).toLocaleString()}.</p>
       </>:<Empty title="Position unavailable" error><button type="button" className="text-button" onClick={()=>void position.refetch()}>Retry position</button></Empty>}
-      {local?<p className="notice">Transactions use disposable local fork assets.</p>:
-        <p>{market.id===kinlend.id?releaseRequirements[action]:'This market has been verified for position reads. Its transaction path is awaiting review.'}</p>}
+      {local?<p className="notice">Transactions use disposable local fork assets.</p>:rpc&&
+        <KinlendOperationForm key={market.id} address={address} rpc={rpc} wallet={wallet} marketId={market.id} symbol={market.symbol}
+          collateralDecimals={snapshot?.collateralDecimals??0} refresh={()=>Promise.all([position.refetch(),walletBalances.refetch()])}/>}
       {import.meta.env.DEV&&local&&snapshot&&market.id===kinlend.id&&<form onSubmit={review} className="actions">
         <label className="field">Operation<select value={action} disabled={busy||Boolean(pending)} onChange={event=>{setAction(event.target.value as KinlendAction);setAmount('');setMessage('');}}>
           {Object.entries(kinlendActions).map(([id,label])=><option key={id} value={id}>{label}</option>)}

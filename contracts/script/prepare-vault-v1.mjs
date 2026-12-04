@@ -4,6 +4,7 @@ import { createPublicClient, encodeAbiParameters, encodeDeployData, encodeFuncti
 
 const load = async path => JSON.parse(await readFile(new URL(path, import.meta.url)));
 const manifest = await load('../../deployments/mainnet.json');
+const dependencyEvidence = await load('../../deployments/kinlend-dependencies.json');
 if (manifest.chainId !== 99901 || manifest.factory || manifest.depositsEnabled || manifest.strategiesEnabled) {
   throw Error('Expected the locked Mainnet manifest.');
 }
@@ -25,15 +26,41 @@ const [chain, block, gasPrice] = await Promise.all([rpc.getChainId(), rpc.getBlo
 if (chain !== 99901 || block.number === null || Math.abs(Date.now() / 1000 - Number(block.timestamp)) > 120) {
   throw Error('Mainnet chain or block freshness could not be verified.');
 }
+const canonicalMarket = dependencyEvidence.markets.find(market => market.symbol === 'WHYPE');
+const implementationSlot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const beaconSlot = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
+const slotAddress = word => word && getAddress('0x'+word.slice(2).padStart(64,'0').slice(-40));
+const runtimeHash = async address => {
+  const code = await rpc.getCode({ address, blockNumber:block.number });
+  if (!code || code === '0x') throw Error(`Missing code at ${address}.`);
+  return keccak256(code);
+};
 const verifiedAssets = await Promise.all(manifest.assets.map(async token => {
   const address = getAddress(token.address);
+  const pin = [canonicalMarket?.loan, canonicalMarket?.collateral].find(candidate => candidate?.address === address);
+  if (!pin?.implementation) throw Error(`Missing reviewed implementation for ${token.symbol}.`);
   const at = { address, blockNumber: block.number };
-  const [code, decimals] = await Promise.all([
-    rpc.getCode(at), rpc.readContract({ ...at, abi: erc20Abi, functionName: 'decimals' }),
+  const [proxyRuntimeHash, decimals, implementation, beacon, implementationHash] = await Promise.all([
+    runtimeHash(address), rpc.readContract({ ...at, abi: erc20Abi, functionName: 'decimals' }),
+    rpc.getStorageAt({...at,slot:implementationSlot}).then(slotAddress),rpc.getStorageAt({...at,slot:beaconSlot}).then(slotAddress),
+    runtimeHash(pin.implementation),
   ]);
-  if (!code || decimals !== token.decimals) throw Error(`Could not verify ${token.symbol}.`);
-  return { symbol:token.symbol, address, decimals, proxyRuntimeHash: keccak256(code) };
+  if (decimals!==token.decimals || proxyRuntimeHash!==pin.hash || implementationHash!==pin.implementationHash ||
+    implementation!==(pin.beacon?zeroAddress:pin.implementation) || beacon!==(pin.beacon??zeroAddress)) {
+    throw Error(`Asset dependencies changed for ${token.symbol}.`);
+  }
+  if (pin.beacon) {
+    const [beaconHash, logic] = await Promise.all([runtimeHash(pin.beacon),rpc.readContract({address:pin.beacon,
+      abi:[{type:'function',name:'implementation',stateMutability:'view',inputs:[],outputs:[{type:'address'}]}],
+      functionName:'implementation',blockNumber:block.number})]);
+    if (beaconHash!==pin.beaconHash || logic!==pin.implementation) throw Error(`Beacon changed for ${token.symbol}.`);
+  }
+  const dependencyHash = keccak256(encodeAbiParameters(parseAbiParameters('address,bytes32,address,bytes32,address,bytes32'),
+    [address,proxyRuntimeHash,pin.implementation,implementationHash,pin.beacon??zeroAddress,pin.beaconHash??toHex(0,{size:32})]));
+  return { symbol:token.symbol, address, decimals, proxyRuntimeHash, implementation:pin.implementation, implementationHash,
+    beacon:pin.beacon??null, beaconHash:pin.beaconHash??null, dependencyHash };
 }));
+if (!block.hash || (await rpc.getBlock({blockNumber:block.number})).hash!==block.hash) throw Error('Asset observation block changed.');
 
 const factory = await load('../../out/ErolendVaultFactoryV1.sol/ErolendVaultFactoryV1.json');
 const vault = await load('../../out/ErolendVaultV1.sol/ErolendVaultV1.json');
@@ -44,7 +71,7 @@ const vaultRuntimeTemplateHash = keccak256(vault.deployedBytecode.object);
 const limits = { usdcPerVault:250_000_000n, whypePerVault:4n*10n**18n, perAssetMultiplier:4n, exposureBps:2_000n, delaySeconds:172_800n };
 const review = keccak256(encodeAbiParameters(parseAbiParameters(
   'uint256,address,address,address,address,address,address,uint256,uint256,uint256,uint256,uint256,bytes32,bytes32,bytes32,bytes32,bytes32'),
-[99901n,deployer,...roles,stable.address,wrapped.address,...Object.values(limits),stable.proxyRuntimeHash,wrapped.proxyRuntimeHash,
+[99901n,deployer,...roles,stable.address,wrapped.address,...Object.values(limits),stable.dependencyHash,wrapped.dependencyHash,
   factoryRuntimeTemplateHash,vaultRuntimeTemplateHash,reportHash]));
 const data = encodeDeployData({ abi: factory.abi, bytecode: factory.bytecode.object, args: [...roles, review] });
 const encode = (functionName,...args) => encodeFunctionData({abi:factory.abi,functionName,args});

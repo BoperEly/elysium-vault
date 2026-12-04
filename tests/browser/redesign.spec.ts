@@ -292,6 +292,14 @@ test('Mainnet wallet reads real balances and follows account and network changes
   await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});
   const markets=page.getByRole('combobox',{name:'Lending market'});
   await expect(markets.getByRole('option')).toHaveCount(12);
+  const operation=page.getByRole('combobox',{name:'Operation'});
+  await expect(operation.getByRole('option')).toHaveCount(9);
+  await operation.selectOption('borrow');
+  await expect(page.getByText('Requires qualified independent pricing and enforceable settlement bounds.')).toBeVisible();
+  await operation.selectOption('repay');
+  await expect(page.getByText('Independent transaction review and owner approval are required for this market and operation.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Review operation'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Continue in wallet'})).toHaveCount(0);
   await markets.selectOption({label:'MONTRA / USDC'});
   await expect(page.getByRole('heading',{name:'MONTRA / USDC position'})).toBeVisible();
   await expect(page.getByText('Outstanding debt',{exact:true})).toBeVisible({timeout:25_000});

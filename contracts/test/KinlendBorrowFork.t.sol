@@ -11,6 +11,7 @@ interface BorrowVm {
     function prank(address caller) external;
     function expectRevert() external;
     function mockCall(address callee, bytes calldata data, bytes calldata returnData) external;
+    function mockCallRevert(address callee, bytes calldata data, bytes calldata revertData) external;
     function clearMockedCalls() external;
     function snapshotState() external returns (uint256);
     function revertToStateAndDelete(uint256 snapshotId) external returns (bool);
@@ -54,6 +55,41 @@ contract KinlendBorrowForkTest {
     address private constant whype = 0xbA876237B0F021A6c6D852d6c26E107997cC5E81;
     address private constant usdc = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
     address private constant router = 0x2d01411773c8C24805306E89A41F7855C3c4Fe65;
+
+    function testForkRiskReducingOperationsWithUnavailableOracle() external {
+        require(block.chainid == 99901 && block.number == 14_825_990);
+        vm.chainId(31337);
+        require(address(core).codehash == 0x7c8b03a91fc248f7cace1ebd457b817b9d65873f484ba509bb7f670018c42eb4);
+        MarketParams memory params = core.idToMarketParams(market);
+        require(keccak256(abi.encode(params)) == market);
+        vm.deal(address(this), 1 ether);
+        ForkWrapped(whype).deposit{value: 0.3 ether}();
+        require(ForkERC20(whype).approve(router, 0.1 ether));
+        ForkV3Router(router)
+            .exactInputSingle(ForkV3Router.ExactInputSingleParams(whype, usdc, 500, address(this), 0.1 ether, 1e6, 0));
+
+        bytes memory priceCall = abi.encodeWithSignature("price()");
+        vm.mockCallRevert(params.oracle, priceCall, hex"deadbeef");
+        require(ForkERC20(whype).approve(address(core), 0.15 ether));
+        core.supplyCollateral(params, 0.15 ether, address(this), "");
+        core.withdrawCollateral(params, 0.01 ether, address(this), address(this));
+        vm.clearMockedCalls();
+        core.borrow(params, 1e6, 0, address(this), address(this));
+
+        vm.mockCallRevert(params.oracle, priceCall, hex"deadbeef");
+        require(ForkERC20(whype).approve(address(core), 0.05 ether));
+        core.supplyCollateral(params, 0.05 ether, address(this), "");
+        vm.expectRevert();
+        core.withdrawCollateral(params, 0.01 ether, address(this), address(this));
+        require(ForkERC20(usdc).approve(address(core), 200_000));
+        (uint256 repaid, uint256 closedShares) = core.repay(params, 200_000, 0, address(this), "");
+        (, uint128 remainingShares, uint128 collateral) = core.position(market, address(this));
+        require(repaid == 200_000 && closedShares > 0 && remainingShares > 0 && collateral == 0.19 ether);
+        _repay(params, remainingShares, 800_000);
+        core.withdrawCollateral(params, collateral, address(this), address(this));
+        (, remainingShares, collateral) = core.position(market, address(this));
+        require(remainingShares == 0 && collateral == 0);
+    }
 
     function testForkNativeCollateralBorrowRepayAndRecover() external {
         require(block.chainid == 99901 && block.number == 14_825_990);

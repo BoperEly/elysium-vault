@@ -1,0 +1,423 @@
+{
+  "chain": 99901,
+  "block": "17094000",
+  "hash": "0xd9d23e20b133fc51203c5a353e44bad7d4fc6a637977800e462769c09078f35b",
+  "timestamp": "2026-12-04T13:47:20.000Z",
+  "core": {
+    "hash": "0x7c8b03a91fc248f7cace1ebd457b817b9d65873f484ba509bb7f670018c42eb4"
+  },
+  "irm": {
+    "hash": "0xa12be1c66acf714129ae8671b2f2d58bcee5e3b089d06f8ef2a6014b14576266"
+  },
+  "markets": [
+    {
+      "id": "0x116ec678199c1f2363801510f46e735bebc50567f8eff116d2ac9f41187cd98f",
+      "symbol": "WHYPE",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+        "decimals": 18,
+        "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+        "implementation": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+        "implementationHash": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f"
+      },
+      "oracle": {
+        "address": "0xcF5cc18A09023D15756b538Fd355d3f5f8393c1a",
+        "hash": "0xbbd4e8217569a108c36783ad81d669182dcab7a6c52ae4109035fe9651048fda",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0x4bb7df1e48b6fe486059c262f7640866945d2357bc1e07515158e24be0771f97",
+      "symbol": "kHYPE",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x248888D396A546A69A188f3Deb476964e581E9d0",
+        "decimals": 18,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x6f5d635bDa7Bf87dF92c9bAAb04BE15210A7f542",
+        "hash": "0x4686cb96f4c85fb85490222ca798471b1b4762eb8a87efa7a54b7ed4cc1653c9",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x180Aa783D1cFFc984CECb27B710686146A8905Db",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0xec255cc59bebc329dde7645046a10ce3c69767bee3bd1b93fb3218ad9b778dd6",
+      "symbol": "KNTQ",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+        "decimals": 18,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x1Ecf45284Ac9F7e6b6F758e937C08c32feE62232",
+        "hash": "0x8257720ef4ad8d025849570f16953c1c50629f25aa84e4d3bf6637310d08b59f",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x5ecB73050f35D8bD67231512C3bef91ad0b3dcc7",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0xb0cb54301d3cd46acf226a71909d7e36ef4b4ab24efda9e226a4da995761578d",
+      "symbol": "MONTRA",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327",
+        "decimals": 18,
+        "hash": "0xf92fae6a44c0f4324e89bbe399a2c3658b1fd32cd19b1c9da8916e2a8b969d1f"
+      },
+      "oracle": {
+        "address": "0x5EC9Af850176217845445468eD3941486B18bD04",
+        "hash": "0xf4807079c10d997b49c326edddbeb4aac9a9d3d5ae91b6736465f409b15ad084",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0xFAAF52394737A2CcA1853798E5641A6d8E7e4D92",
+            "hash": "0xe9d08a9d5f8146aebc4cf7789ea780cb432543a378ce8bd5846cfa2ce38ed27a"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0x6df7dc6ce225acb3ffab9314ef0e262d958a0613494a086d8da8351b375a5e40",
+      "symbol": "LiquidV",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0xd12609Ddb1CD18280C7C14fB2CB5091CFEa37f2D",
+        "decimals": 18,
+        "hash": "0xf92fae6a44c0f4324e89bbe399a2c3658b1fd32cd19b1c9da8916e2a8b969d1f"
+      },
+      "oracle": {
+        "address": "0xdc8037308fdb068Fa562AAE39AAdc89088130aF6",
+        "hash": "0x8e6defd130bd050a50e65bc060185c33d6922b22ebbfddd775c3a13f5f58ce19",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x3D364901a3d4Cb33597Fc76C60eA2A93a5E413fE",
+            "hash": "0xdeabae2dc8438127c1eb3972065cc62c25e71a9991493888ef3357714927e40a"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0xbd31c068a7d0f7ef8ef7ceac0538c73be2d6bc9a26da1184f5f427fa62d4dd29",
+      "symbol": "UNSEEN",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x6d1523348ad84210eE51d08676618fF5DD2B2819",
+        "decimals": 18,
+        "hash": "0xf92fae6a44c0f4324e89bbe399a2c3658b1fd32cd19b1c9da8916e2a8b969d1f"
+      },
+      "oracle": {
+        "address": "0x679ad3146CfB5cd5F0047D59125888F88299F188",
+        "hash": "0x0d04448afb083d37b77863deed9846891fb6514adfb83c5c36e3e15b5f5a612e",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x69c6e1Ab4d3B4A6D7810C6c383e429570B7147c0",
+            "hash": "0x40e91eb9612ae6403c708147b4e8c604a80e32643277e46c3b2970423041136b"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0xccfdd9c1f6a3f8516f4ffdaeaa8041ff20dee24969ef3f901048805289675bf0",
+      "symbol": "UETH",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x7A66A75fe41Bc26867C17fe1bc7D1C076EBd4eCd",
+        "decimals": 18,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x8283b5E03B4AaCa6679a5B5d61D53212c1FDf5af",
+        "hash": "0xc0788dec1f19e96a3f59cf46436374b7e9562903029dbc3df194b722c2e7eb06",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0xb349B9E1227d6a77A232518d22109544C8302E38",
+            "hash": "0xf62a0347a44419904772be406f74fdbcbd1121439e42f459d88f6d5771d3f2bb"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0x2d32dc85390979a86c0c9887ac25c984a2f104907880dd60fe5bcbb18ffd73ff",
+      "symbol": "EQNVDA",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x5CeFf5C7316067b81B537a9aE011d6882f0A558A",
+        "decimals": 8,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x1D4657dc888Bf29f643a7f3C8994aD6D9df29A0F",
+        "hash": "0x5637c4dc5b2727ff827dc60823571e1c4a4f0ab504e29b2659b5fb212e772973",
+        "hub": {
+          "address": "0xBb06a528222b0caD45bB1CCB684166651a935436",
+          "hash": "0x2918394ff96b431bde1a23a09228dcc02d42f95e0944da7dff027a1ba1348114",
+          "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+          "pusher": "0x458EF7307F5b12a48BF29478911DFe0Af01b6FA2"
+        },
+        "asset": "0x5CeFf5C7316067b81B537a9aE011d6882f0A558A",
+        "maxAge": "7200"
+      }
+    },
+    {
+      "id": "0xf2512d544ca51af56a584ad464a3662ad3940be3d1606a842aabe3839bf6339b",
+      "symbol": "EQSPCX",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x8264c91CedFE6CC078116083d5a3e198c16B1898",
+        "decimals": 8,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x3f6ef3Ae920AA71119E6dB5c2b8B108a84b8F9Cd",
+        "hash": "0x7aa9937d61ecf80a4da66165fdf098ad1561e8415247a63354b5d126542f14a3",
+        "hub": {
+          "address": "0xBb06a528222b0caD45bB1CCB684166651a935436",
+          "hash": "0x2918394ff96b431bde1a23a09228dcc02d42f95e0944da7dff027a1ba1348114",
+          "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+          "pusher": "0x458EF7307F5b12a48BF29478911DFe0Af01b6FA2"
+        },
+        "asset": "0x8264c91CedFE6CC078116083d5a3e198c16B1898",
+        "maxAge": "7200"
+      }
+    },
+    {
+      "id": "0xaddd5e07cfcb9f52d6f18eea7aead743adaa95a2d566f9af9e0e3649320e745e",
+      "symbol": "EQTSLA",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x7559191F12413d122493Fe43dE6d0B4544C6579F",
+        "decimals": 8,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "oracle": {
+        "address": "0x82E5B8DdDD858Ae8316A4b29220cfA35B3D5CC43",
+        "hash": "0x8ddb332e94e7a493948393b21bdde226c501705ab04a0ffa5f3022382be0c12b",
+        "hub": {
+          "address": "0xBb06a528222b0caD45bB1CCB684166651a935436",
+          "hash": "0x2918394ff96b431bde1a23a09228dcc02d42f95e0944da7dff027a1ba1348114",
+          "owner": "0xbaC9F3F4231Ee60699c80807375E8adfa043b465",
+          "pusher": "0x458EF7307F5b12a48BF29478911DFe0Af01b6FA2"
+        },
+        "asset": "0x7559191F12413d122493Fe43dE6d0B4544C6579F",
+        "maxAge": "7200"
+      }
+    },
+    {
+      "id": "0x14ad714914225f9d121d059d650dca345509140e5a1b2fa459b89dc989e1e550",
+      "symbol": "BLOB",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x547A2a9C5AF6E4372EAD794e80EaF3F42dbBaaaC",
+        "decimals": 18,
+        "hash": "0xf92fae6a44c0f4324e89bbe399a2c3658b1fd32cd19b1c9da8916e2a8b969d1f"
+      },
+      "oracle": {
+        "address": "0xC3F72CeC095528D365e69453352fBc6C74f424DD",
+        "hash": "0x3e473123e1fd6466d66f34c6109d12ea8775b1fe6877571f1f7d34a3351a2cc9",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x87F04c2b3be96082A868A09A9D63491a26b38F94",
+            "hash": "0xf1db93ec1d5995de94b0f5890d7c542c5fc8c2a676cc7e2153d627ae461331e5"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    },
+    {
+      "id": "0x82fc75c54dd7050457611c824079a7058321b34706759c381c58ce09ac6ddca1",
+      "symbol": "ICE",
+      "loan": {
+        "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "decimals": 6,
+        "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "beaconHash": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+        "implementation": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "implementationHash": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+      },
+      "collateral": {
+        "address": "0x49c08C6Bb912f512A467a2973FB93Cb2c91436dE",
+        "decimals": 18,
+        "hash": "0xec39ae1fbf0fe0b960dec78e18d708c9e1dbda6c004e5e96e80ef0d4750f447c"
+      },
+      "oracle": {
+        "address": "0x96CF5C052553e5e0A52CC881FC56a2ceE6d16fa9",
+        "hash": "0xc8040208450d4b813234ab6800b7fb13db2d825fadb8ede7c55ac2ac8a55212f",
+        "windowSeconds": 1800,
+        "pools": [
+          {
+            "address": "0x779491Fc569c408c4bbB65390D1b873419D3918b",
+            "hash": "0x473ace72a8975ae15e5dfa3f77a19fa99f4a850166e0f12e902b7dce485279d1"
+          },
+          {
+            "address": "0x97796D80b6A1db78632f7451196b04f307329EB6",
+            "hash": "0x55e3735acd886d76160bfd959db31dd476e73e46e8a0d70ac36e4c53ef5a2a45"
+          }
+        ]
+      }
+    }
+  ]
+}
